@@ -144,9 +144,20 @@ select
   count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
     as items_without_order_reference,
   count(*) filter (
-    where case
-      when length(order_id) between 1 and 18
-       and order_id ~ '^[0-9]+
+    where length(order_id) between 1 and 18
+      and order_id ~ '^[0-9]+'
+      and not exists (
+        select 1 from public.orders o
+        where o.id = order_id::bigint
+      )
+  )::bigint as numeric_item_refs_without_matching_order,
+  count(*) filter (
+    where order_id is not null and btrim(order_id) <> ''
+      and (
+        length(order_id) > 18
+        or order_id ~ '[^0-9]'
+      )
+  )::bigint as non_numeric_item_refs_needing_manual_review
 from public.messenger_order_items;
 
 select
