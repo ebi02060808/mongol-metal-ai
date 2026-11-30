@@ -7,10 +7,12 @@ on:
     paths:
       - "lib/company-access.js"
       - "lib/server-company-access.js"
+      - "lib/legacy-permission-adapter.js"
       - "tests/company-access.test.js"
       - "tests/company-isolation.test.js"
       - "tests/api-authorization-contract.test.js"
       - "tests/server-company-access.test.js"
+      - "tests/legacy-permission-adapter.test.js"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
 
@@ -25,4 +27,4 @@ jobs:
         with:
           node-version: 22
       - name: Run multi-company contract tests
-        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js
+        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js
