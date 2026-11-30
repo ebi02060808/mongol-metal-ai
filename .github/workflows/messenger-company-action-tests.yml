@@ -1,0 +1,25 @@
+name: Messenger company action contract tests
+
+on:
+  push:
+    branches:
+      - messenger-webhook-event-contracts
+    paths:
+      - "lib/messenger-company-action.js"
+      - "lib/company-access.js"
+      - "tests/messenger-company-action.test.js"
+      - ".github/workflows/messenger-company-action-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  messenger-company-action-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Messenger company action tests
+        run: node --test tests/messenger-company-action.test.js tests/company-access.test.js
