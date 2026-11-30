@@ -70,3 +70,8 @@ test("rejects a membership without a valid user ID",()=>{
   assert.equal(validateCompanyDataGraph({companies,memberships:[{...memberships[0],user_id}],orders:[]}).reason,"membership_user_missing");
  }
 });
+
+test("rejects duplicate membership when user ID differs only by surrounding whitespace",()=>{
+ const padded={...memberships[0],id:"member-a-padded",user_id:" user-a "};
+ assert.equal(validateCompanyDataGraph({companies,memberships:[...memberships,padded],orders:[]}).reason,"duplicate_company_membership");
+});
