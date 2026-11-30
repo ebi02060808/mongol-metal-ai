@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
+import { verifyAndParseMetaWebhookRequest } from "../lib/meta-webhook-request.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
@@ -571,6 +572,10 @@ async function repeatCurrentQuestion(senderId, session) {
   }
 }
 
+export const config = {
+  api: { bodyParser: false }
+};
+
 export default async function handler(req, res) {
 
   if (req.method === "GET") {
@@ -592,15 +597,33 @@ export default async function handler(req, res) {
     return res.status(405).send("Method Not Allowed");
   }
 
-  const body = req.body;
+  const verifiedRequest = await verifyAndParseMetaWebhookRequest(req, {
+    appSecret: process.env.META_APP_SECRET
+  });
 
-  console.log("Messenger webhook event:", body);
+  if (!verifiedRequest.ok) {
+    console.warn("Rejected Messenger webhook request:", verifiedRequest.reason);
+    return res.status(verifiedRequest.status).send("Invalid webhook request");
+  }
+
+  const body = verifiedRequest.payload;
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).send("Invalid webhook payload");
+  }
 
   if (body.object !== "page") {
     return res.status(200).send("EVENT_RECEIVED");
   }
 
-  for (const entry of body.entry || []) {
+  if (!Array.isArray(body.entry)) {
+    return res.status(400).send("Invalid webhook payload");
+  }
+
+  // Хэрэглэгчийн нэр, утас, мессежийн агуулгыг логт хэвлэхгүй.
+  console.info("Messenger webhook received:", { entryCount: body.entry.length });
+
+  for (const entry of body.entry) {
     for (const event of entry.messaging || []) {
 
       if (!event.sender) {
