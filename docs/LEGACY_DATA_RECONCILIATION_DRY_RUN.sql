@@ -145,7 +145,7 @@ select
     as items_without_order_reference,
   count(*) filter (
     where length(order_id) between 1 and 18
-      and order_id ~ '^[0-9]+'
+      and order_id !~ '[^0-9]'
       and not exists (
         select 1 from public.orders o
         where o.id = order_id::bigint
