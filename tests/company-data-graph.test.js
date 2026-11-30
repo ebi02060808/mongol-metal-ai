@@ -53,3 +53,8 @@ test("rejects duplicate finance IDs and malformed graph input",()=>{
  assert.equal(validateCompanyDataGraph({companies,memberships,orders,financeEntries:[...financeEntries,financeEntries[0]]}).reason,"finance_entry_duplicate_id");
  assert.deepEqual(validateCompanyDataGraph({companies:null,memberships,orders}),{ok:false,reason:"invalid_graph_input"});
 });
+
+test("rejects duplicate membership for the same user in one company",()=>{
+ const duplicate={...memberships[0],id:"member-a-duplicate"};
+ assert.equal(validateCompanyDataGraph({companies,memberships:[...memberships,duplicate],orders:[]}).reason,"duplicate_company_membership");
+});
