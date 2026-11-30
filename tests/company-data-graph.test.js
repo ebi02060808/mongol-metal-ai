@@ -58,3 +58,15 @@ test("rejects duplicate membership for the same user in one company",()=>{
  const duplicate={...memberships[0],id:"member-a-duplicate"};
  assert.equal(validateCompanyDataGraph({companies,memberships:[...memberships,duplicate],orders:[]}).reason,"duplicate_company_membership");
 });
+
+test("allows the same user to belong to different companies",()=>{
+ const crossCompanyMembership={id:"member-a-company-b",user_id:"user-a",company_id:"company-b",status:"active",capabilities:["finance.create"]};
+ const r=validateCompanyDataGraph({companies,memberships:[...memberships,crossCompanyMembership],orders:[],financeEntries:[]});
+ assert.equal(r.ok,true);
+ assert.equal(r.counts.memberships,5);
+});
+test("rejects a membership without a valid user ID",()=>{
+ for (const user_id of [null,"","   ",42]) {
+  assert.equal(validateCompanyDataGraph({companies,memberships:[{...memberships[0],user_id}],orders:[]}).reason,"membership_user_missing");
+ }
+});
