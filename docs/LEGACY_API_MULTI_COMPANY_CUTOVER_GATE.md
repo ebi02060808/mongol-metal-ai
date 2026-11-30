@@ -1,0 +1,59 @@
+# Legacy API multi-company cutover gate
+
+Date: 2026-11-30
+Branch: `messenger-webhook-event-contracts`
+Status: PRE-INTEGRATION GATE. Documentation only. No production route, database, token, or deployment changes.
+
+## Decision
+
+**NO-GO: do not replace the legacy owner-scoped API authorization path yet.**
+
+The API source-contract tests now pass, but they prove only that selected legacy safeguards remain present in the checked source. They do not prove tenant isolation. The live Supabase project still has no `companies`, `company_members`, or `company_integrations` tables, and business tables do not carry a `company_id`. The current Messenger session key is `sender_id`; it cannot safely distinguish the same sender across different companies or Pages.
+
+## Evidence required before any route is switched
+
+| Gate | Required evidence | Current disposition |
+|---|---|---|
+| Tenant foundation | Reviewed companies, memberships, Page connections, unique constraints, RLS, and status lifecycle in an isolated database | BLOCKED — not present in live schema |
+| Legacy owner mapping | Unique, reviewed owner-to-company registry; no missing, duplicate, or conflicting mappings | DESIGN ONLY — no registry exists |
+| Business-row ownership | Reconciled company ownership for orders, history, finance, settings, monitor markers, and Storage objects | NOT PROVEN |
+| Messenger identity | Page + company + sender conversation key; verified order/photo relationships; resolve UUID photo order_id vs bigint orders.id mismatch | BLOCKED — current schema lacks scope |
+| Page token routing | Exactly one active Page connection per verified webhook Page ID; encrypted server-only token lookup; no global-token fallback | NOT WIRED — webhook still uses legacy global token |
+| Authorization parity | Route-specific old-vs-new decision tests for roles, capabilities, assignments, status transitions, payments, and admin-only actions | PARTIAL — pure helper and static source tests only |
+| Database enforcement | RLS negative tests, RPC grants/identity checks, Storage ownership tests, uniqueness/concurrency tests | NOT RUN |
+| Operational safety | Idempotency, audit trail, retry/outbox behavior, rollback and recovery rehearsal | DESIGN / PARTIAL |
+
+## Safe migration sequence
+
+1. Approve the tenant schema design and rehearse it in an isolated database, not the production project.
+2. Create and validate the unique legacy-owner-to-company mapping in that isolated environment.
+3. Reconcile every legacy row and file; quarantine unresolved Messenger/photo relationships rather than guessing.
+4. Add company-scoped repository functions that require a server-resolved access context. Never accept role, permission, owner, or company membership as client authority.
+5. For one low-risk read route, add a parallel implementation and compare old/new results using synthetic and approved anonymized fixtures.
+6. Add write-route parity tests, including assignment, finance atomicity, no-rollback workflow, duplicate requests, and failure compensation.
+7. Verify RLS, RPC, Storage, and webhook Page routing independently.
+8. Require explicit approval before a production migration, route cutover, Meta webhook change, or deployment. Keep the legacy route available for a tested rollback window.
+
+## Route-specific order
+
+Recommended order after all foundation gates pass:
+1. Read-only staff/customer lookup and admin monitor, after every query is company-scoped.
+2. Order/photo read routes, only after photo/order/Storage ownership is reconciled.
+3. Work-progress route, preserving production → assembly → installation rules.
+4. Order-status route, preserving assignment, confirmation, payment, completion, and admin-only balance controls.
+5. Payment route, only after RPC identity, company scope, idempotency, and atomic accounting are proven.
+6. Quote/PDF route, only after company-specific Page token selection and Storage ownership are ready.
+7. Meta webhook last, with verified Page-ID routing and no global-token fallback.
+
+## Current test evidence
+
+- The latest Messenger company action workflow completed successfully after the date-regex fix.
+- The workflow run reported 53 tests passed and 0 failed.
+- Those tests include static checks of selected legacy API source guards. They are not live route, database, RLS, RPC, Storage, or tenant-isolation tests.
+
+## Explicit non-actions
+
+- No production API route was changed.
+- No Supabase table, column, constraint, index, RLS policy, RPC, trigger, or Storage policy was changed.
+- No Page token, Meta webhook setting, or deployment was changed.
+- No paid Supabase branch/project or other paid infrastructure was created.
