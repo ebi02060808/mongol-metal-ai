@@ -9,12 +9,14 @@ on:
       - "lib/server-company-access.js"
       - "lib/legacy-permission-adapter.js"
       - "lib/legacy-owner-company-mapping.js"
+      - "lib/company-data-graph.js"
       - "tests/company-access.test.js"
       - "tests/company-isolation.test.js"
       - "tests/api-authorization-contract.test.js"
       - "tests/server-company-access.test.js"
       - "tests/legacy-permission-adapter.test.js"
       - "tests/legacy-owner-company-mapping.test.js"
+      - "tests/company-data-graph.test.js"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
 
@@ -29,4 +31,4 @@ jobs:
         with:
           node-version: 22
       - name: Run multi-company contract tests
-        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js
+        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js tests/company-data-graph.test.js
