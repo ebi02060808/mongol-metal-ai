@@ -102,3 +102,43 @@ test("supports an explicit capability list", () => {
     true
   );
 });
+
+test("allows explicit selection of one company when the user belongs to several", () => {
+  const result = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [
+      active(),
+      active({ company_id: "company-b", role: "employee", capabilities: ["orders_read"] })
+    ],
+    requestedCompanyId: "company-b",
+    requiredRoles: ["employee"],
+    requiredCapabilities: ["orders_read"]
+  });
+  assert.deepEqual(result, {
+    ok: true, companyId: "company-b", userId: "user-a", role: "employee"
+  });
+});
+
+test("rejects duplicate active memberships for the selected company", () => {
+  assert.equal(
+    resolveCompanyAccess({
+      userId: "user-a",
+      memberships: [active(), active({ role: "employee" })],
+      requestedCompanyId: "company-a"
+    }).reason,
+    "duplicate_membership"
+  );
+});
+
+test("ignores another user's duplicate-looking membership when resolving access", () => {
+  const result = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [
+      active(),
+      active({ user_id: "user-b", role: "owner" })
+    ],
+    requestedCompanyId: "company-a"
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.userId, "user-a");
+});
