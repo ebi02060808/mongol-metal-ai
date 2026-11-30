@@ -142,3 +142,24 @@ test("ignores another user's duplicate-looking membership when resolving access"
   assert.equal(result.ok, true);
   assert.equal(result.userId, "user-a");
 });
+
+
+test("does not inherit permissions from a capability object's prototype", () => {
+  const inheritedPermissions = Object.create({ "finance.read": true });
+  inheritedPermissions["orders.read"] = true;
+  const result = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [active({ capabilities: inheritedPermissions })],
+    requiredCapabilities: ["finance.read"]
+  });
+  assert.equal(result.reason, "capability_forbidden");
+});
+
+test("requires an explicitly true own permission property", () => {
+  const result = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [active({ capabilities: { "finance.read": "true" } })],
+    requiredCapabilities: ["finance.read"]
+  });
+  assert.equal(result.reason, "capability_forbidden");
+});
