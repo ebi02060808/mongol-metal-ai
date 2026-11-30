@@ -14,6 +14,9 @@ on:
       - "tests/legacy-compatibility-access.test.js"
       - "lib/legacy-order-route-policy.js"
       - "tests/legacy-order-route-policy.test.js"
+      - "tests/api-route-security-contract.test.js"
+      - "api/receive-order-payment.js"
+      - "api/update-order-status.js"
       - ".github/workflows/messenger-company-action-tests.yml"
   workflow_dispatch:
 
@@ -36,3 +39,4 @@ jobs:
           tests/legacy-owner-company-mapping.test.js
           tests/legacy-compatibility-access.test.js
           tests/legacy-order-route-policy.test.js
+          tests/api-route-security-contract.test.js
