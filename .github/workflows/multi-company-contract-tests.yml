@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - multi-company-foundation
+      - meta-webhook-signature-draft
     paths:
       - "lib/company-access.js"
       - "lib/server-company-access.js"
@@ -14,6 +15,7 @@ on:
       - "lib/messenger-page-routing.js"
       - "lib/meta-webhook-signature.js"
       - "lib/meta-webhook-request.js"
+      - "api/webhook.js"
       - "tests/company-access.test.js"
       - "tests/company-isolation.test.js"
       - "tests/api-authorization-contract.test.js"
