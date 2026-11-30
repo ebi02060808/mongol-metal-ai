@@ -1,0 +1,86 @@
+# Multi-company Messenger webhook design
+
+Date: 2026-11-30  
+Branch: `multi-company-foundation`
+
+## Current source findings
+
+Read-only review of `api/webhook.js` found:
+
+- GET verification compares a single global `VERIFY_TOKEN`.
+- POST reads `req.body` and processes it without checking `X-Hub-Signature-256`.
+- The handler logs the complete webhook body.
+- Outbound Messenger text, PDF, and attachment requests use the global `PAGE_ACCESS_TOKEN`.
+- Event processing does not first resolve `entry.id` to a Page connection and company.
+- New orders choose a global first admin row and use that user's ID as the owner.
+- Session lookups use `sender_id` alone; photo paths and quote PDF paths use legacy owner/order identifiers rather than a company namespace.
+- Message sends and database writes happen inside the event loop before a trusted company context exists.
+
+These are source-code findings, not a live webhook test.
+
+## Required request processing order
+
+1. **GET subscription verification**
+   - Require `hub.mode=subscribe`.
+   - Compare the verify token using a server-only secret and a constant-time comparison where practical.
+   - Return the exact challenge only after successful verification.
+   - Do not use the verify token as a POST authentication mechanism.
+
+2. **POST authenticity**
+   - Read the exact raw request bytes before JSON parsing.
+   - Verify `X-Hub-Signature-256` as `sha256=` plus HMAC-SHA256(rawBody, META_APP_SECRET).
+   - Reject missing, malformed, or mismatched signatures before parsing or processing the event.
+   - Use a timing-safe comparison after validating the signature format and byte length.
+   - On Vercel, configure the API route body parser off and collect the raw stream with a strict size limit; only then parse JSON. Confirm the runtime/request adapter preserves raw bytes before implementation.
+   - Never log the raw body, signature, app secret, access token, or customer message contents.
+
+3. **Resolve Page and company**
+   - For each `entry.id`, query trusted server-side Page connection data.
+   - Require exactly one active connection and an active company.
+   - Unknown, duplicate, inactive, or ambiguous mappings fail closed. Never fall back to a first admin or a global Page token.
+   - Resolve the Page connection once per entry and pass its company ID, connection ID, Page ID, and secret reference as trusted context to downstream functions.
+
+4. **Resolve the Page credential**
+   - Store Page tokens in a server-only secret manager or encrypted secret store.
+   - The company database record may contain a secret reference, but never a plaintext token readable by browser clients.
+   - Retrieve the token only after signature verification and successful Page/company resolution.
+   - Never accept credentials from the webhook payload, request body, URL, or browser.
+   - Do not retain a global `PAGE_ACCESS_TOKEN` fallback in multi-company mode.
+
+5. **Company-scoped data**
+   - Include company ID and Page connection ID in Messenger sessions, messages/items, photos, and related order associations.
+   - Every read/update must scope by company and the receiving Page connection, not only sender ID, phone, order number, or sender-provided IDs.
+   - Ensure parent order, session, photo, quote PDF, and actor belong to the same company before mutation or file access.
+   - Keep storage buckets private. Use paths such as `company_id/orders/order_id/photos/file` and `company_id/orders/order_id/quotes/file.pdf`.
+   - Verify the database association before downloading a private object or issuing a signed URL.
+
+6. **Idempotency and delivery**
+   - Persist provider event/message IDs with a unique constraint scoped by Page connection (or Page ID).
+   - A repeated event must not create duplicate sessions, orders, photos, payments, or outbound actions.
+   - Acknowledge only after the event is durably accepted or queued. Define retry handling for transient database/Meta failures.
+   - Do not treat timestamp + sender alone as a guaranteed unique event ID. Events without stable provider IDs need a separately designed deduplication rule.
+
+7. **Observability**
+   - Log only safe metadata: event type, Page connection ID, company ID, processing result, and a correlation ID.
+   - Redact access tokens, signatures, raw payloads, customer names, phone numbers, message text, and attachment URLs.
+   - Apply rate/size limits and alert on invalid signatures, unknown Page IDs, duplicate mapping, and repeated processing failures.
+
+## Pure contract helper added
+
+- `lib/messenger-page-routing.js` resolves exactly one active Page connection to an active company and builds a Page-scoped key when Meta supplies a message ID.
+- `tests/messenger-page-routing.test.js` tests unknown/duplicate/inactive Page mappings, missing or ambiguous companies, and Page-scoped idempotency keys.
+- The helper is deliberately pure and is not imported by `api/webhook.js`. It does not verify HMAC signatures, query Supabase, call Meta, or authorize production traffic.
+
+## Safe migration sequence (not performed)
+
+1. Create/approve company Page connection and secret-reference schema.
+2. Design encrypted token storage and key rotation/revocation process.
+3. Backfill the existing Mongol Metal Page connection and token reference without exposing or copying the current token into public tables.
+4. Add company/Page IDs to Messenger session, order, photo, and PDF relations; reconcile existing records before enforcing constraints.
+5. Implement raw-body signature verification and Page resolution behind a disabled feature flag or separate test endpoint.
+6. Add database uniqueness for provider event IDs and integration tests for signature, routing, replay, and cross-company access.
+7. Only after review and explicit approval, switch the existing webhook and remove legacy global-token behavior.
+
+## Not changed
+
+No production webhook code, database schema, RLS policies, tokens, Meta settings, storage objects, existing customer data, or deployment was changed. This design and its tests do not prove live Meta signature verification or production tenant isolation.
