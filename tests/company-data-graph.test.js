@@ -37,7 +37,8 @@ test("rejects finance actor from another company",()=>{
 });
 test("rejects finance entry created by suspended staff",()=>{
  const ms=memberships.map(m=>m.id==="staff-a"?{...m,status:"suspended"}:m);
- assert.equal(validateCompanyDataGraph({companies,memberships:ms,orders,financeEntries:[financeEntries[0]]}).reason,"finance_actor_membership_inactive");
+ const entry={...financeEntries[0],order_id:null};
+ assert.equal(validateCompanyDataGraph({companies,memberships:ms,orders:[],financeEntries:[entry]}).reason,"finance_actor_membership_inactive");
 });
 test("rejects payment without payment capability",()=>{
  const entry={...financeEntries[0],company_id:"company-b",order_id:"order-b",actor_membership_id:"staff-b",required_capability:"finance.receive_payment"};
