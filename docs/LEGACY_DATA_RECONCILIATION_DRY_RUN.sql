@@ -144,14 +144,772 @@ select
   count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
     as items_without_order_reference,
   count(*) filter (
-    where order_id ~ '^[0-9]{1,18}
+    where case
+      when length(order_id) between 1 and 18
+       and order_id ~ '^[0-9]+
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      and not exists (
         select 1 from public.orders o
         where o.id = public.messenger_order_items.order_id::bigint
       )
   )::bigint as numeric_item_refs_without_matching_order,
   count(*) filter (
     where order_id is not null and btrim(order_id) <> ''
-      and order_id !~ '^[0-9]{1,18}
+      and order_id !~ '^[0-9]+$'
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      and not exists (
+        select 1 from public.orders o
+        where o.id = public.messenger_order_items.order_id::bigint
+      )
+  )::bigint as numeric_item_refs_without_matching_order,
+  count(*) filter (
+    where order_id is not null and btrim(order_id) <> ''
+      and order_id !~ '^[0-9]+$'
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      then not exists (
+        select 1 from public.orders o
+        where o.id = order_id::bigint
+      )
+      else false
+    end
+  )::bigint as numeric_item_refs_without_matching_order,
+  count(*) filter (
+    where order_id is not null and btrim(order_id) <> ''
+      and not (
+        length(order_id) between 1 and 18
+        and order_id ~ '^[0-9]+
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      and not exists (
+        select 1 from public.orders o
+        where o.id = public.messenger_order_items.order_id::bigint
+      )
+  )::bigint as numeric_item_refs_without_matching_order,
+  count(*) filter (
+    where order_id is not null and btrim(order_id) <> ''
+      and order_id !~ '^[0-9]+$'
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      and not exists (
+        select 1 from public.orders o
+        where o.id = public.messenger_order_items.order_id::bigint
+      )
+  )::bigint as numeric_item_refs_without_matching_order,
+  count(*) filter (
+    where order_id is not null and btrim(order_id) <> ''
+      and order_id !~ '^[0-9]+$'
+  )::bigint as non_numeric_item_refs_needing_manual_review
+from public.messenger_order_items;
+
+select
+  count(*)::bigint as session_rows,
+  count(*) filter (where order_id is null or btrim(order_id) = '')::bigint
+    as sessions_without_order_reference,
+  count(*) filter (where order_number is null or btrim(order_number) = '')::bigint
+    as sessions_without_order_number,
+  count(distinct sender_id)::bigint as distinct_sender_ids
+from public.messenger_sessions;
+
+-- Photo table: aggregate only. Its UUID order_id cannot be safely joined to
+-- bigint orders.id using the inspected schema.
+select
+  count(*)::bigint as photo_rows,
+  count(distinct sender_id)::bigint as distinct_photo_sender_ids,
+  count(*) filter (where btrim(file_path) = '')::bigint as empty_file_paths
+from public.messenger_order_photos;
+
+-- 7. Admin monitor rows: check owner relationship only.
+select
+  count(*)::bigint as monitor_rows,
+  count(*) filter (where r.owner_user_id <> a.owner_user_id)::bigint
+    as monitor_owner_scope_mismatches,
+  count(*) filter (where a.user_id is null)::bigint as missing_admin_user_rows
+from public.admin_monitor_reads r
+left join public.admin_users a on a.user_id = r.admin_user_id;
+
+-- 8. Storage inventory: counts only, no object names or paths exposed.
+select
+  b.name as bucket_name,
+  b.public as is_public,
+  count(o.id)::bigint as object_count,
+  count(o.id) filter (where o.name is null or btrim(o.name) = '')::bigint
+    as empty_object_name_count
+from storage.buckets b
+left join storage.objects o on o.bucket_id = b.id
+where b.name in ('messenger-photos', 'quote-pdfs')
+group by b.name, b.public
+order by b.name;
+
+-- 9. Compact readiness summary. Any nonzero mismatch blocks automatic backfill.
+with checks as (
+  select 'staff_without_owner_admin'::text as check_name,
+    count(*)::bigint as issue_count
+  from public.admin_users staff
+  where staff.role <> 'admin'
+    and not exists (
+      select 1 from public.admin_users owner_row
+      where owner_row.user_id = staff.owner_user_id
+        and owner_row.user_id = owner_row.owner_user_id
+        and owner_row.role = 'admin'
+    )
+  union all
+  select 'orphan_history_rows', count(*)
+  from public.order_history h
+  left join public.orders o on o.id = h.order_id
+  where o.id is null
+  union all
+  select 'history_parent_owner_mismatches', count(*)
+  from public.order_history h
+  join public.orders o on o.id = h.order_id
+  where h.user_id <> o.user_id
+  union all
+  select 'finance_missing_order_rows', count(*)
+  from public.finance_entries f
+  left join public.orders o on o.id = f.order_id
+  where f.order_id is not null and o.id is null
+  union all
+  select 'finance_order_owner_mismatches', count(*)
+  from public.finance_entries f
+  join public.orders o on o.id = f.order_id
+  where f.user_id <> o.user_id
+  union all
+  select 'orders_without_user_id', count(*)
+  from public.orders where user_id is null
+  union all
+  select 'finance_without_user_id', count(*)
+  from public.finance_entries where user_id is null
+)
+select
+  check_name,
+  issue_count,
+  (issue_count = 0) as check_passed
+from checks
+order by check_name;
+
+-- END: no rows are changed by this file.
+
+      )
   )::bigint as non_numeric_item_refs_needing_manual_review
 from public.messenger_order_items;
 
