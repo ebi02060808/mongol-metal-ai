@@ -16,6 +16,7 @@ on:
       - "lib/meta-webhook-signature.js"
       - "lib/meta-webhook-request.js"
       - "api/webhook.js"
+      - "api/webhook-signature-probe.js"
       - "tests/company-access.test.js"
       - "tests/company-isolation.test.js"
       - "tests/api-authorization-contract.test.js"
@@ -27,6 +28,7 @@ on:
       - "tests/messenger-page-routing.test.js"
       - "tests/meta-webhook-signature.test.js"
       - "tests/meta-webhook-request.test.js"
+      - "tests/webhook-signature-probe.test.js"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
 
@@ -41,4 +43,4 @@ jobs:
         with:
           node-version: 22
       - name: Run multi-company contract tests
-        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js tests/company-data-graph.test.js tests/messenger-tenant-graph.test.js tests/messenger-page-routing.test.js tests/meta-webhook-signature.test.js tests/meta-webhook-request.test.js
+        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js tests/company-data-graph.test.js tests/messenger-tenant-graph.test.js tests/messenger-page-routing.test.js tests/meta-webhook-signature.test.js tests/meta-webhook-request.test.js tests/webhook-signature-probe.test.js
