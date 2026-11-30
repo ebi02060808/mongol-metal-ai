@@ -100,3 +100,39 @@ test("admin can act on owned order and employee completion requires capabilities
     newStatus: "Дууссан"
   }).reason, "completion_capabilities_required");
 });
+
+test("balance editing requires completed order, admin role, and a valid amount", () => {
+  const doneOrder = { ...assignedOrder, status: "Дууссан" };
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin, order: doneOrder, newStatus: "Дууссан",
+    updateUnpaidBalanceOnly: true, unpaidBalance: 150000
+  }).ok, true);
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin, order: assignedOrder, newStatus: "Дууссан",
+    updateUnpaidBalanceOnly: true, unpaidBalance: 150000
+  }).reason, "work_stages_incomplete");
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin, order: doneOrder, newStatus: "Дууссан",
+    updateUnpaidBalanceOnly: true, unpaidBalance: -1
+  }).reason, "invalid_balance_edit");
+});
+
+test("marking balance paid requires admin, completed order, and date shape", () => {
+  const doneOrder = { ...assignedOrder, status: "Дууссан" };
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin, order: doneOrder, newStatus: "Дууссан",
+    markUnpaidBalancePaid: true, entryDate: "2026-11-30"
+  }).ok, true);
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin, order: doneOrder, newStatus: "Дууссан",
+    markUnpaidBalancePaid: true, entryDate: "bad"
+  }).reason, "invalid_balance_payment_date");
+});
+
+test("unchanged ordinary status is rejected to prevent duplicate side effects", () => {
+  assert.equal(authorizeLegacyOrderStatusChange({
+    userId: "admin-1", admin,
+    order: { ...assignedOrder, status: "Баталгаажсан" },
+    newStatus: "Баталгаажсан"
+  }).reason, "status_unchanged");
+});
