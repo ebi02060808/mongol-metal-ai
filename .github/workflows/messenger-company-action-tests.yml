@@ -12,6 +12,8 @@ on:
       - "tests/messenger-company-action.test.js"
       - "tests/company-access.test.js"
       - "tests/legacy-compatibility-access.test.js"
+      - "lib/legacy-order-route-policy.js"
+      - "tests/legacy-order-route-policy.test.js"
       - ".github/workflows/messenger-company-action-tests.yml"
   workflow_dispatch:
 
@@ -33,3 +35,4 @@ jobs:
           tests/legacy-permission-adapter.test.js
           tests/legacy-owner-company-mapping.test.js
           tests/legacy-compatibility-access.test.js
+          tests/legacy-order-route-policy.test.js
