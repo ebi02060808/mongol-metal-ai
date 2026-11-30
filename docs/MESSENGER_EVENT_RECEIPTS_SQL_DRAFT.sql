@@ -9,6 +9,11 @@
 --   one returned row = this request claimed the event;
 --   zero returned rows = this event was already claimed.
 --
+-- LIVE SCHEMA AUDIT (2026-11-30): public.companies, public.company_integrations,
+-- and public.messenger_event_receipts do NOT exist in the connected project.
+-- This script cannot be run against the current Supabase project as-is.
+-- See docs/MESSENGER_EVENT_RECEIPTS_LIVE_SCHEMA_PREREQUISITE_AUDIT.md.
+--
 -- PREREQUISITES TO VERIFY IN AN ISOLATED DATABASE:
 -- 1. public.companies(id uuid) exists.
 -- 2. public.company_integrations(id uuid, company_id uuid, provider text,
