@@ -58,3 +58,12 @@ test("ignores photos that have no matching authorized session", () => {
   });
   assert.deepEqual(result, { ok: true, photoOrderIds: [] });
 });
+
+test("deduplicates repeated photo session IDs", () => {
+  const result = resolveLegacyPhotoOrderMapping({
+    visibleOrders: [visibleOrders[0]],
+    sessions: [sessions[0]],
+    photoSessionIds: ["session-a", "session-a"]
+  });
+  assert.deepEqual(result, { ok: true, photoOrderIds: [101] });
+});
