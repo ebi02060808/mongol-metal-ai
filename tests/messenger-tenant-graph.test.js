@@ -65,7 +65,6 @@ test("rejects inactive integration and malformed graph input",()=>{
  assert.equal(validateMessengerTenantGraph(x).reason,"session_inactive_integration");
  assert.equal(validateMessengerTenantGraph({...valid(),photos:null}).reason,"invalid_graph_input");
 });
-
 test("rejects photo linked to a different order in the same company than its session",()=>{
  const x=valid();
  x.orders=[...orders,{id:"order-a2",company_id:"co-a"}];
@@ -76,4 +75,13 @@ test("rejects photo whose parent order does not exist",()=>{
  const x=valid();
  x.photos=[{...photos[0],order_id:"missing-order",storage_path:"co-a/orders/missing-order/photo.jpg"}];
  assert.equal(validateMessengerTenantGraph(x).reason,"photo_parent_order_missing");
+});
+test("allows duplicate Messenger order numbers across companies when IDs preserve tenant links",()=>{
+ const x=valid();
+ x.sessions=sessions.map(session=>({...session,order_number:"MP-100"}));
+ const result=validateMessengerTenantGraph(x);
+ assert.equal(result.ok,true);
+ assert.equal(x.sessions[0].order_number,x.sessions[1].order_number);
+ assert.equal(x.photos[0].session_id,"session-a");
+ assert.equal(x.photos[1].session_id,"session-b");
 });
