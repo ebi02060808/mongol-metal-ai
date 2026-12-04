@@ -34,7 +34,7 @@ CREATE TEMP TABLE companies (
   status text NOT NULL CHECK (status IN ('active', 'suspended', 'closed'))
 );
 
-CREATE TEMP TABLE company_memberships (
+CREATE TEMP TABLE company_members (
   company_id text NOT NULL REFERENCES companies(id),
   user_id uuid NOT NULL,
   role text NOT NULL CHECK (role IN ('owner', 'admin', 'manager', 'employee')),
@@ -88,7 +88,7 @@ INSERT INTO companies (id, status) VALUES
   ('company-a', 'active'),
   ('company-b', 'active');
 
-INSERT INTO company_memberships (company_id, user_id, role, status) VALUES
+INSERT INTO company_members (company_id, user_id, role, status) VALUES
   ('company-a', '00000000-0000-4000-8000-00000000000a', 'admin', 'active'),
   ('company-b', '00000000-0000-4000-8000-00000000000b', 'admin', 'active');
 
@@ -153,11 +153,11 @@ END
 $$;
 
 -- RLS test: a company A admin can see only company A's active Page connection.
-ALTER TABLE company_memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE company_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE page_connections ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY membership_self_read
-  ON company_memberships FOR SELECT TO authenticated
+  ON company_members FOR SELECT TO authenticated
   USING (user_id = (SELECT auth.uid()));
 
 CREATE POLICY page_connection_member_read
@@ -165,14 +165,14 @@ CREATE POLICY page_connection_member_read
   USING (
     EXISTS (
       SELECT 1
-      FROM company_memberships m
+      FROM company_members m
       WHERE m.company_id = page_connections.company_id
         AND m.user_id = (SELECT auth.uid())
         AND m.status = 'active'
     )
   );
 
-GRANT SELECT ON company_memberships, page_connections TO authenticated;
+GRANT SELECT ON company_members, page_connections TO authenticated;
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000000a', true);
 SET LOCAL ROLE authenticated;
