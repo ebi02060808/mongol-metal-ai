@@ -18,7 +18,7 @@ All identifiers below are UUIDs unless otherwise noted. Every tenant-owned row c
 - `id`, `name`, `status` (active / suspended / closed), timestamps.
 - Company status is checked on every trusted server operation and immediately before an outbound send.
 
-### `company_memberships`
+### `company_members`
 - `company_id`, `user_id` (Auth user), `role` (owner / admin / manager / employee), status, timestamps.
 - Unique `(company_id, user_id)`; index `(user_id, status)`.
 - Do not treat client-editable user metadata as authorization. Role and membership status come from trusted database rows.
@@ -86,7 +86,7 @@ The outbox provides durable at-least-once attempts, not exactly-once delivery. A
 
 - Enable RLS on every table in an exposed schema. Prefer putting credential material and worker-only tables in a private, non-exposed schema.
 - Browser roles receive only the minimum table grants needed for safe company-scoped reads/writes. For Messenger receipts, raw outbox, and credential material, default to no direct `anon` or `authenticated` access; expose only safe server-validated projections or endpoints where required.
-- Membership policies must verify the authenticated user against trusted `company_memberships` rows. Use `TO authenticated` plus explicit membership/ownership predicates; authentication alone is not authorization.
+- Membership policies must verify the authenticated user against trusted `company_members` rows. Use `TO authenticated` plus explicit membership/ownership predicates; authentication alone is not authorization.
 - Any UPDATE policy needs both `USING` and `WITH CHECK` so a row cannot be reassigned to another tenant.
 - Avoid views that accidentally bypass RLS. On PostgreSQL 15+, use `security_invoker = true` for views intended to respect caller privileges and underlying RLS.
 - Do not create broad `SECURITY DEFINER` functions as a shortcut. If a narrowly scoped privileged function is unavoidable, use a fixed safe `search_path`, fully qualified object names, explicit caller/tenant validation, and revoke default PUBLIC/anon execute privileges.
