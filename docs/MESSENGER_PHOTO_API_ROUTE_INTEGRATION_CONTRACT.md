@@ -109,12 +109,13 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 - Batch route checks authenticated membership, owner scope, and employee visibility before querying sessions/photos; ambiguous duplicate order-number mapping fails closed.
 - Single-photo signing uses `signAuthorizedLegacyOrderPhotos`; malformed rows, unknown sessions, ambiguous mappings, and signing failures do not expose Storage paths.
 - Both route handlers expose dependency-injected factories for mocked HTTP tests; production default exports still load the Supabase client dynamically.
-- The stable-draft reconciliation helper now refuses to link drafts unless `draft_status === "confirmed"`. This is a pure helper guard, not a database-enforced lifecycle constraint.
+- PostgreSQL `bigint` order IDs are normalized as bounded decimal strings, avoiding unsafe JavaScript `Number` rounding and rejecting zero/out-of-range values.
+- The jsPDF dependency is upgraded to `^4.2.1`; a PDF API/output smoke test is included. The stable-draft reconciliation helper refuses to link drafts unless `draft_status === "confirmed"`, but this remains a pure helper guard, not a database-enforced lifecycle constraint.
 
 ### Verified CI evidence
-- GitHub Actions run `47326489534` completed successfully on commit `a67a11ccc9b9fafd9bd6b020dc5920633828cb93`.
+- GitHub Actions run `47326889564` completed successfully on commit `3409bc75c809c068bd23304a03c360fb3a4ef752`.
 - CI installed runtime dependencies, verified the dependency tree, ran `npm audit --omit=dev` with 0 vulnerabilities, and checked JavaScript syntax for every `api/*.js` and `lib/*.js` file.
-- CI ran every `tests/*.test.js` file: **234 tests passed, 0 failed**.
+- CI ran every `tests/*.test.js` file: **237 tests passed, 0 failed**.
 - This complete run includes the mocked photo API handler tests and the previously separate company-action, legacy compatibility, and static API security contract tests.
 - The mocked photo route suite currently contains 16 HTTP-handler cases. These validate the mocked query/client behavior only; they do not execute against PostgreSQL or Supabase.
 
