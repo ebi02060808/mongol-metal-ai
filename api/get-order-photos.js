@@ -1,3 +1,4 @@
+import { resolveLegacyPhotoMemberAccess, resolveLegacyPhotoOrderAccess, signAuthorizedLegacyOrderPhotos } from "../lib/legacy-photo-api-policy.js";
 export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabaseSecretKey } = {}) {
   if (typeof createClient !== "function") {
     throw new TypeError("createClient dependency is required");
