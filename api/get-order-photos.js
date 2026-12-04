@@ -1,4 +1,8 @@
-import { signAuthorizedLegacyOrderPhotos } from "../lib/legacy-photo-api-policy.js";
+import {
+  signAuthorizedLegacyOrderPhotos,
+  resolveLegacyPhotoMemberAccess,
+  resolveLegacyPhotoOrderAccess
+} from "../lib/legacy-photo-api-policy.js";
 
 
 export default async function handler(req, res) {
@@ -48,14 +52,19 @@ export default async function handler(req, res) {
       .in("role", ["admin", "employee"])
       .maybeSingle();
 
-    if (adminError || !admin) {
+    const memberAccess = adminError ? null : resolveLegacyPhotoMemberAccess({
+      userId,
+      member: admin
+    });
+
+    if (!memberAccess?.ok) {
       return res.status(403).json({
         success: false,
         message: "Ажилтны эсвэл админы эрх шаардлагатай."
       });
     }
 
-    const ownerUserId = admin.owner_user_id || userId;
+    const ownerUserId = memberAccess.ownerUserId;
     const orderId = req.query.orderId;
 
     if (!orderId || !/^\d+$/.test(String(orderId))) {
@@ -83,11 +92,13 @@ export default async function handler(req, res) {
     }
 
     // Ажилтан зөвхөн өөрт оноосон захиалга эсвэл бүх захиалга харах эрхтэй үед зураг үзнэ.
-    if (
-      admin.role === "employee" &&
-      admin.can_view_all_orders !== true &&
-      order.assigned_to !== userId
-    ) {
+    const orderAccess = resolveLegacyPhotoOrderAccess({
+      userId,
+      memberAccess,
+      order
+    });
+
+    if (!orderAccess.ok) {
       return res.status(403).json({
         success: false,
         message: "Энэ захиалгын зургийг үзэх эрхгүй байна."
