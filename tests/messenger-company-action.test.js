@@ -8,9 +8,9 @@ const membership = (overrides = {}) => ({
   role: "owner",
   status: "active",
   capabilities: {
-    messenger_read: true,
-    orders_create: true,
-    orders_update: false
+    messenger.read: true,
+    orders.create: true,
+    orders.update: false
   },
   ...overrides
 });
@@ -31,14 +31,14 @@ test("allows an authorized company member to read its connected Page conversatio
   assert.equal(result.pageConnectionId, "page-connection-a");
 });
 
-test("allows order creation only with orders_create capability", () => {
+test("allows order creation only with orders.create capability", () => {
   assert.equal(authorizeMessengerCompanyAction({
     userId: "user-a", memberships: [membership()], companyId: "company-a",
     pageConnection: page(), action: "create_order"
   }).ok, true);
 });
 
-test("denies order photo attachment without orders_update capability", () => {
+test("denies order photo attachment without orders.update capability", () => {
   assert.equal(authorizeMessengerCompanyAction({
     userId: "user-a", memberships: [membership()], companyId: "company-a",
     pageConnection: page(), action: "attach_order_photo"
