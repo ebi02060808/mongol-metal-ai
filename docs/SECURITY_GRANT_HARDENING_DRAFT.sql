@@ -145,6 +145,22 @@ ORDER BY c.relname, r.rolname;
 --   These are advisor findings, not proof of an exploit or incident.
 --   No Auth setting, index, or policy was changed.
 
+-- FOLLOW-UP VALIDATION (read-only, 2026-12-04):
+--   * Supabase's current password-security documentation states that
+--     leaked-password protection is available on Pro and above. The live
+--     project is on Free, so do not promise this setting can be enabled
+--     without a plan upgrade. No upgrade is recommended or authorized.
+--   * orders_assigned_to_fkey is FOREIGN KEY (assigned_to) REFERENCES
+--     auth.users(id) ON DELETE SET NULL. An existing index is
+--     (user_id, assigned_to, created_at DESC); because assigned_to is not
+--     the leading key, it is not a direct covering index for this FK.
+--     Advisor's missing-index finding is therefore plausible. Before
+--     creating an index on assigned_to, inspect query plans and write/
+--     storage trade-offs in a test environment. No index was created.
+--   * Current security issue scan reports the leaked-password warning;
+--     no other warning-level security issue was returned by this scan.
+--   No production settings, schema, grants, or data were changed.
+
 -- LIMITATION:
 --   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
 --   This proposal removes an unnecessary database privilege; it is not a
