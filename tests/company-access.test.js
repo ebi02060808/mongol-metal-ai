@@ -163,3 +163,30 @@ test("requires an explicitly true own permission property", () => {
   });
   assert.equal(result.reason, "capability_forbidden");
 });
+
+
+test("rejects platform_admin and unknown roles as company membership roles", () => {
+  for (const role of ["platform_admin", "admin", "superuser", ""]) {
+    const result = resolveCompanyAccess({
+      userId: "user-a",
+      memberships: [active({ role })],
+      requestedCompanyId: "company-a"
+    });
+    assert.equal(result.reason, "invalid_company_role", role || "(empty)");
+  }
+});
+
+test("accepts canonical dotted capabilities and rejects legacy underscore aliases", () => {
+  const canonical = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [active({ capabilities: { "orders.read": true } })],
+    requiredCapabilities: ["orders.read"]
+  });
+  const legacyAlias = resolveCompanyAccess({
+    userId: "user-a",
+    memberships: [active({ capabilities: { orders_read: true } })],
+    requiredCapabilities: ["orders.read"]
+  });
+  assert.equal(canonical.ok, true);
+  assert.equal(legacyAlias.reason, "capability_forbidden");
+});
