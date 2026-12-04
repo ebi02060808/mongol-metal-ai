@@ -1,4 +1,4 @@
-import { resolveLegacyPhotoOrderMapping } from "../lib/legacy-photo-order-mapping.js";
+import { resolveAuthorizedLegacyPhotoStatuses } from "../lib/legacy-photo-api-policy.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -89,10 +89,10 @@ export default async function handler(req, res) {
       .in("order_id", sessionIds);
     if (photosError) throw photosError;
 
-    const mapping = resolveLegacyPhotoOrderMapping({
+    const mapping = resolveAuthorizedLegacyPhotoStatuses({
       visibleOrders,
       sessions: sessions || [],
-      photoSessionIds: (photos || []).map(photo => photo.order_id)
+      photos: photos || []
     });
     if (!mapping.ok) {
       return res.status(409).json({
