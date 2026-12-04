@@ -16,6 +16,7 @@ CREATE TEMP TABLE messenger_outbox_rehearsal (
   attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
   next_attempt_at timestamptz,
   lease_expires_at timestamptz,
+  lease_token text,
   sent_at timestamptz,
   last_error_code text,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -83,6 +84,7 @@ BEGIN
   SET status = 'processing',
       attempt_count = attempt_count + 1,
       lease_expires_at = now() + interval '2 minutes',
+      lease_token = 'lease-1',
       next_attempt_at = NULL
   FROM candidate
   WHERE outbox.id = candidate.id
@@ -95,17 +97,51 @@ BEGIN
     SELECT 1 FROM messenger_outbox_rehearsal
     WHERE id = claimed_id AND status = 'processing'
       AND attempt_count = 1 AND lease_expires_at IS NOT NULL
+      AND lease_token = 'lease-1'
   ) THEN
     RAISE EXCEPTION 'worker claim did not set processing lease and attempt';
   END IF;
 
-  -- A retryable failure releases the lease and schedules a retry.
+  -- Expired lease recovery replaces the fencing token.
+  UPDATE messenger_outbox_rehearsal
+  SET lease_expires_at = now() - interval '1 second'
+  WHERE id = claimed_id AND status = 'processing' AND lease_token = 'lease-1';
+
+  UPDATE messenger_outbox_rehearsal
+  SET attempt_count = attempt_count + 1,
+      lease_expires_at = now() + interval '2 minutes',
+      lease_token = 'lease-2'
+  WHERE id = claimed_id AND status = 'processing'
+    AND lease_expires_at <= now() AND lease_token = 'lease-1';
+  GET DIAGNOSTICS inserted_count = ROW_COUNT;
+  IF inserted_count <> 1 OR NOT EXISTS (
+    SELECT 1 FROM messenger_outbox_rehearsal
+    WHERE id = claimed_id AND status = 'processing'
+      AND attempt_count = 2 AND lease_token = 'lease-2'
+  ) THEN
+    RAISE EXCEPTION 'expired lease was not safely recovered with a new token';
+  END IF;
+
+  -- The old worker's fencing token cannot commit a stale success.
+  UPDATE messenger_outbox_rehearsal
+  SET status = 'sent', sent_at = now(), lease_expires_at = NULL, lease_token = NULL
+  WHERE id = claimed_id AND status = 'processing' AND lease_token = 'lease-1';
+  GET DIAGNOSTICS inserted_count = ROW_COUNT;
+  IF inserted_count <> 0 OR NOT EXISTS (
+    SELECT 1 FROM messenger_outbox_rehearsal
+    WHERE id = claimed_id AND status = 'processing' AND lease_token = 'lease-2'
+  ) THEN
+    RAISE EXCEPTION 'stale worker was able to update recovered outbox item';
+  END IF;
+
+  -- A retryable failure releases the current lease and schedules a retry.
   UPDATE messenger_outbox_rehearsal
   SET status = 'retryable_failed',
       lease_expires_at = NULL,
+      lease_token = NULL,
       next_attempt_at = now() + interval '1 minute',
       last_error_code = 'META_TEMPORARY'
-  WHERE id = claimed_id AND status = 'processing';
+  WHERE id = claimed_id AND status = 'processing' AND lease_token = 'lease-2';
   GET DIAGNOSTICS inserted_count = ROW_COUNT;
   IF inserted_count <> 1 THEN
     RAISE EXCEPTION 'processing -> retryable_failed transition failed';
@@ -128,6 +164,7 @@ BEGIN
   SET status = 'processing',
       attempt_count = attempt_count + 1,
       lease_expires_at = now() + interval '2 minutes',
+      lease_token = 'lease-3',
       next_attempt_at = NULL,
       last_error_code = NULL
   FROM candidate
@@ -143,13 +180,13 @@ BEGIN
 
   -- Success clears the lease and records the accepted send time.
   UPDATE messenger_outbox_rehearsal
-  SET status = 'sent', sent_at = now(), lease_expires_at = NULL
-  WHERE id = claimed_id AND status = 'processing';
+  SET status = 'sent', sent_at = now(), lease_expires_at = NULL, lease_token = NULL
+  WHERE id = claimed_id AND status = 'processing' AND lease_token = 'lease-3';
   GET DIAGNOSTICS inserted_count = ROW_COUNT;
   IF inserted_count <> 1 OR NOT EXISTS (
     SELECT 1 FROM messenger_outbox_rehearsal
     WHERE id = claimed_id AND status = 'sent'
-      AND sent_at IS NOT NULL AND lease_expires_at IS NULL
+      AND sent_at IS NOT NULL AND lease_expires_at IS NULL AND lease_token IS NULL
   ) THEN
     RAISE EXCEPTION 'processing -> sent transition failed';
   END IF;
