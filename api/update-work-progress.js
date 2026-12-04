@@ -1,3 +1,4 @@
+import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -48,8 +49,9 @@ export default async function handler(req, res) {
     }
 
     const { orderId, workType, status } = req.body || {};
+    const normalizedOrderId = normalizePositiveBigintId(orderId);
     const config = fields[workType];
-    if (!config || !orderId || !config.values.includes(status)) {
+    if (!config || !normalizedOrderId || !config.values.includes(status)) {
       return res.status(400).json({ error: "Захиалга эсвэл ажлын төлөв буруу байна." });
     }
 
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select("id, user_id, assigned_to, status, production_status, installation_status, site_installation_status")
-      .eq("id", orderId).eq("user_id", ownerUserId).maybeSingle();
+      .eq("id", normalizedOrderId).eq("user_id", ownerUserId).maybeSingle();
     if (orderError) throw orderError;
     if (!order) return res.status(404).json({ error: "Захиалга олдсонгүй." });
 
@@ -95,13 +97,13 @@ export default async function handler(req, res) {
     const { data: updated, error: updateError } = await supabase
       .from("orders")
       .update({ [config.column]: status })
-      .eq("id", orderId).eq("user_id", ownerUserId)
+      .eq("id", normalizedOrderId).eq("user_id", ownerUserId)
       .select("id").maybeSingle();
     if (updateError) throw updateError;
     if (!updated) return res.status(404).json({ error: "Захиалгыг шинэчилж чадсангүй." });
 
     const { error: historyError } = await supabase.from("order_history").insert({
-      order_id: orderId,
+      order_id: normalizedOrderId,
       user_id: ownerUserId,
       actor_user_id: user.id,
       event_type: config.event,
