@@ -1,3 +1,4 @@
+import { resolveLegacyPhotoMemberAccess, resolveAuthorizedLegacyPhotoStatuses } from "../lib/legacy-photo-api-policy.js";
 export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, supabaseSecretKey } = {}) {
   if (typeof createClient !== "function") {
     throw new TypeError("createClient dependency is required");
@@ -20,7 +21,6 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
       return res.status(400).json({ success: false, message: "Захиалгын жагсаалт буруу байна." });
     }
 
-    const { createClient } = await import("@supabase/supabase-js");
     const supabase = createClient(supabaseUrl, supabaseSecretKey);
 
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
