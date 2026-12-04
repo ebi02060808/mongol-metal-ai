@@ -109,6 +109,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/messenger-outbox-rehearsal.sql
+      - name: Run synthetic payment request idempotency rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/payment-request-idempotency-rehearsal.sql
 
 # Outbox SQL rehearsal is included through the tests/sql/**/*.sql path filter.
 # The outbox SQL rehearsal covers expired-lease recovery and stale-token fencing.
