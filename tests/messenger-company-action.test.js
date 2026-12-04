@@ -8,9 +8,9 @@ const membership = (overrides = {}) => ({
   role: "owner",
   status: "active",
   capabilities: {
-    messenger.read: true,
-    orders.create: true,
-    orders.update: false
+    "messenger.read": true,
+    "orders.create": true,
+    "orders.update": false
   },
   ...overrides
 });
