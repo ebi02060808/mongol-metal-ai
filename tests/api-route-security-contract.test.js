@@ -5,6 +5,10 @@ import { readFile } from "node:fs/promises";
 const paymentRoute = await readFile(new URL("../api/receive-order-payment.js", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../api/update-order-status.js", import.meta.url), "utf8");
 const webhookRoute = await readFile(new URL("../api/webhook.js", import.meta.url), "utf8");
+const adminMonitorRoute = await readFile(new URL("../api/admin-monitor.js", import.meta.url), "utf8");
+const staffRoute = await readFile(new URL("../api/manage-staff.js", import.meta.url), "utf8");
+const quotePdfRoute = await readFile(new URL("../api/send-quote-pdf.js", import.meta.url), "utf8");
+const workProgressRoute = await readFile(new URL("../api/update-work-progress.js", import.meta.url), "utf8");
 
 test("payment route authenticates before reading employee permissions", () => {
   const authAt = paymentRoute.indexOf("supabase.auth.getUser(accessToken)");
@@ -59,4 +63,42 @@ test("Meta webhook does not log customer identifiers, message text, filenames, o
   assert.doesNotMatch(webhookRoute, /console\.(?:log|info|warn)\(["']Message:\s*["'],\s*messageText/);
   assert.doesNotMatch(webhookRoute, /console\.(?:log|info|warn)\(["']Saved customer photo:\s*["'],\s*fileName/);
   assert.doesNotMatch(webhookRoute, /console\.(?:log|info|warn)\([^;\n]*\bpdfPath\b/);
+});
+
+
+test("admin monitor requires authenticated admin and scopes business queries to the legacy owner", () => {
+  assert.match(adminMonitorRoute, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(adminMonitorRoute, /admin\.role !== "admin"/);
+  assert.match(adminMonitorRoute, /\.eq\("user_id", ownerUserId\)/);
+  assert.match(adminMonitorRoute, /\.eq\("admin_user_id", user\.id\)/);
+});
+
+test("staff management requires admin for mutations and scopes target staff to the same owner", () => {
+  assert.match(staffRoute, /async function requireAdmin\(req\)/);
+  assert.match(staffRoute, /auth\.member\.role !== "admin"/);
+  assert.match(staffRoute, /\.eq\("owner_user_id", ownerUserId\)/);
+  assert.match(staffRoute, /Object\.prototype\.hasOwnProperty\.call\(permissionColumns, permission\)/);
+  assert.match(staffRoute, /\.eq\("user_id", assignedTo\)\.eq\("role", "employee"\)\.eq\("owner_user_id", ownerUserId\)/);
+});
+
+test("work progress route checks authentication, owner scope, assignment, and explicit capability", () => {
+  assert.match(workProgressRoute, /supabase\.auth\.getUser\(token\)/);
+  assert.match(workProgressRoute, /\.eq\("id", normalizedOrderId\)\.eq\("user_id", ownerUserId\)/);
+  assert.match(workProgressRoute, /order\.assigned_to !== user\.id/);
+  assert.match(workProgressRoute, /member\[config\.permission\] !== true/);
+  assert.match(workProgressRoute, /orderStatus !== "Баталгаажсан"/);
+});
+
+test("quote PDF route authenticates, checks order-creation capability, and scopes orders to owner", () => {
+  assert.match(quotePdfRoute, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(quotePdfRoute, /member\.can_create_orders !== true/);
+  assert.match(quotePdfRoute, /\.eq\("user_id", ownerUserId\)/);
+  assert.match(quotePdfRoute, /decodePdf\(body\.pdfBase64\)/);
+  assert.match(quotePdfRoute, /pdfBuffer\.subarray\(0, 5\)\.toString\("ascii"\) !== "%PDF-"/);
+});
+
+test("staff assignment and work-progress routes use safe bigint normalization", () => {
+  assert.match(staffRoute, /normalizePositiveBigintId\(orderId\)/);
+  assert.match(workProgressRoute, /normalizePositiveBigintId\(orderId\)/);
+  assert.match(webhookRoute, /normalizePositiveBigintId\(pdfMatch\[1\]\)/);
 });
