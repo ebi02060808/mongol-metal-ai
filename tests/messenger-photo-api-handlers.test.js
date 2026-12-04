@@ -317,3 +317,44 @@ test("batch photo handler does not query Messenger sessions when no requested or
   assert.deepEqual(res.body.photoOrderIds, []);
   assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "messenger_sessions"), false);
 });
+
+
+test("batch photo handler fails closed when the owner-scoped order query errors", async () => {
+  const mock = createSupabaseMock({ orderError: new Error("private database detail") });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.body, {
+    success: false,
+    message: "Зурагтай захиалгын мэдээлэл авах үед алдаа гарлаа."
+  });
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "messenger_sessions"), false);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "messenger_order_photos"), false);
+});
+
+test("batch photo handler fails closed when the Messenger session lookup errors", async () => {
+  const mock = createSupabaseMock({ sessionsError: new Error("private session detail") });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.body, {
+    success: false,
+    message: "Зурагтай захиалгын мэдээлэл авах үед алдаа гарлаа."
+  });
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "messenger_order_photos"), false);
+});
+
+test("batch photo handler fails closed when the photo lookup errors without exposing database details", async () => {
+  const mock = createSupabaseMock({ photosError: new Error("private photo detail") });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.body, {
+    success: false,
+    message: "Зурагтай захиалгын мэдээлэл авах үед алдаа гарлаа."
+  });
+  assert.equal(JSON.stringify(res.body).includes("private photo detail"), false);
+});
