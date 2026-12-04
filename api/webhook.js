@@ -66,10 +66,10 @@ async function sendMessage(senderId, text) {
   );
 
   const result = await response.json();
-  console.log("Messenger reply result:", result);
+  // Do not log recipient IDs or provider payloads.
 
   if (!response.ok) {
-    console.error("Messenger send error:", result);
+    console.error("Messenger send failed:", { status: response.status });
   }
 
   return result;
@@ -102,7 +102,7 @@ async function sendFileAttachment(senderId, fileBuffer, fileName) {
   );
 
   const uploadResult = await uploadResponse.json();
-  console.log("Messenger PDF upload result:", uploadResult);
+  console.info("Messenger PDF upload completed:", { ok: uploadResponse.ok, hasAttachmentId: Boolean(uploadResult?.attachment_id) });
 
   if (!uploadResponse.ok || uploadResult.error || !uploadResult.attachment_id) {
     throw new Error(uploadResult.error?.message || "PDF Messenger-т байршуулагдсангүй");
@@ -126,7 +126,7 @@ async function sendFileAttachment(senderId, fileBuffer, fileName) {
   );
 
   const sendResult = await sendResponse.json();
-  console.log("Messenger PDF send result:", sendResult);
+  console.info("Messenger PDF send completed:", { ok: sendResponse.ok });
 
   if (!sendResponse.ok || sendResult.error) {
     throw new Error(sendResult.error?.message || "PDF Messenger-т илгээгдсэнгүй");
@@ -376,7 +376,7 @@ async function sendOrderQuoteDetails(senderId, orderId) {
         .eq("messenger_sender_id", senderId);
       if (pathUpdateError) throw pathUpdateError;
       order.quote_pdf_path = pdfPath;
-      console.log("Generated and stored Messenger quote PDF:", { orderId: order.id, pdfPath });
+      console.info("Generated and stored Messenger quote PDF.");
     } catch (pdfCreateError) {
       console.error("Messenger quote PDF generation/storage error:", pdfCreateError);
       await sendMessage(senderId, "Үнийн саналын мэдээлэл илгээгдлээ. PDF-г автоматаар үүсгэхэд алдаа гарлаа. Манай ажилтан шалгаж илгээнэ.");
@@ -787,8 +787,7 @@ if (messageText === "Үгүй, баярлалаа") {
   continue;
 }
 
-      console.log("Customer:", senderId);
-      console.log("Message:", messageText);
+      // Customer identifiers and message text must never be written to logs.
 
       let { data: session, error } = await supabase
         .from("messenger_sessions")
@@ -849,7 +848,7 @@ if (messageText === "Үгүй, баярлалаа") {
                 attachment
               );
 
-              console.log("Saved customer photo:", fileName);
+              console.info("Saved Messenger customer photo.");
               const { error: photoDbError } = await supabase
   .from("messenger_order_photos")
   .insert({
@@ -909,7 +908,7 @@ if (hasImage) {
         .insert({ order_id: session.order_id, sender_id: senderId, file_path: fileName });
       if (photoDbError) throw photoDbError;
       savedCount++;
-      console.log("Saved customer photo:", fileName);
+      console.info("Saved Messenger customer photo.");
     } catch (photoError) {
       console.error("Photo save error:", photoError);
       await sendMessage(senderId, "Зургийг хадгалахад алдаа гарлаа. JPG, PNG эсвэл WEBP форматаар 10 MB-аас бага зураг дахин илгээнэ үү.");
@@ -1923,7 +1922,7 @@ if (completeError) {
 }
 
 if (!completedSession) {
-  console.log("Order already confirmed:", session.order_number);
+  console.info("Messenger order was already confirmed.");
   continue;
 }
 
