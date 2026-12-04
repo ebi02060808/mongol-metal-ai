@@ -102,3 +102,11 @@ test("staff assignment and work-progress routes use safe bigint normalization", 
   assert.match(workProgressRoute, /normalizePositiveBigintId\(orderId\)/);
   assert.match(webhookRoute, /normalizePositiveBigintId\(pdfMatch\[1\]\)/);
 });
+
+test("status and payment routes normalize PostgreSQL bigint order IDs without Number coercion", () => {
+  assert.match(statusRoute, /normalizePositiveBigintId\(rawOrderId\)/);
+  assert.match(statusRoute, /\.eq\("id", normalizedOrderId\)/);
+  assert.match(paymentRoute, /normalizePositiveBigintId\(req\.body\?\.orderId\)/);
+  assert.match(paymentRoute, /p_order_id:\s*normalizedOrderId/);
+  assert.doesNotMatch(paymentRoute, /Number\(req\.body\?\.orderId\)/);
+});
