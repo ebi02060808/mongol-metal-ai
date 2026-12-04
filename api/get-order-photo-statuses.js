@@ -71,14 +71,14 @@ export default async function handler(req, res) {
       .in("order_number", orderNumbers);
     if (sessionsError) throw sessionsError;
 
-    const sessionToOrderNumber = new Map();
-    for (const session of sessions || []) {
-      if (session.order_id && orderIdsByNumber.has(String(session.order_number))) {
-        sessionToOrderNumber.set(String(session.order_id), String(session.order_number));
-      }
-    }
+    const requestedSessionIds = (sessions || [])
+      .filter(session =>
+        session.order_id &&
+        orderNumbers.includes(String(session.order_number || "").trim())
+      )
+      .map(session => String(session.order_id));
 
-    const sessionIds = [...sessionToOrderNumber.keys()];
+    const sessionIds = [...new Set(requestedSessionIds)];
     if (sessionIds.length === 0) {
       return res.status(200).json({ success: true, photoOrderIds: [] });
     }
