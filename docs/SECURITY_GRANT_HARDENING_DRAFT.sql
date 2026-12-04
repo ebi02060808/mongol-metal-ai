@@ -1,0 +1,113 @@
+-- SECURITY GRANT HARDENING DRAFT — REVIEW ONLY
+-- Date: 2026-12-04
+-- Project: mongol-metal-ai (Supabase)
+-- Branch: messenger-webhook-event-contracts
+--
+-- IMPORTANT:
+--   DO NOT RUN THIS FILE AGAINST PRODUCTION.
+--   This is a reviewed proposal only. No SQL in this file has been executed.
+--   First apply to an isolated database with a schema/role snapshot, run the
+--   verification queries and application smoke tests, then obtain explicit
+--   approval before any production change.
+--
+-- Verified live facts (read-only catalog inspection):
+--   * RLS is enabled on all nine current public application tables.
+--   * anon currently has TRUNCATE on:
+--       admin_users, messenger_order_items, messenger_order_photos,
+--       messenger_sessions, orders
+--   * authenticated currently has TRUNCATE on:
+--       admin_users, company_settings, messenger_order_items,
+--       messenger_order_photos, messenger_sessions, orders
+--   * The frontend dashboard directly uses orders, finance_entries,
+--       order_history, company_settings and admin_users.
+--   * The frontend dashboard contains no direct .from() calls for
+--       messenger_sessions, messenger_order_items or messenger_order_photos.
+--   * Messenger API handlers use the server-side Supabase client. Do not
+--       expose or change its service key.
+--   * Existing payment RPC execute rights are server-only; leave them intact.
+--
+-- PHASE 1 — narrow, high-confidence privilege removal.
+-- TRUNCATE is not filtered by RLS. Remove only the currently unnecessary
+-- TRUNCATE rights. This does not change SELECT/INSERT/UPDATE/DELETE rights,
+-- RLS policies, table contents, table ownership, sequences or RPC grants.
+--
+-- Apply only in an isolated test database first:
+BEGIN;
+
+REVOKE TRUNCATE ON TABLE
+  public.admin_users,
+  public.messenger_order_items,
+  public.messenger_order_photos,
+  public.messenger_sessions,
+  public.orders,
+  public.company_settings
+FROM anon, authenticated;
+
+-- Verification: all six must return false for both roles.
+SELECT
+  c.relname AS table_name,
+  r.rolname AS role_name,
+  has_table_privilege(r.rolname, c.oid, 'TRUNCATE') AS still_has_truncate
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('anon'), ('authenticated')) AS r(rolname)
+WHERE n.nspname = 'public'
+  AND c.relname IN (
+    'admin_users',
+    'company_settings',
+    'messenger_order_items',
+    'messenger_order_photos',
+    'messenger_sessions',
+    'orders'
+  )
+ORDER BY c.relname, r.rolname;
+
+-- In an isolated test, COMMIT only after the verification query is clean
+-- and the smoke tests below pass. Otherwise ROLLBACK.
+-- COMMIT;
+-- ROLLBACK;
+
+-- PHASE 2 — separate review; NOT included as executable statements here.
+--
+-- anon has DELETE on public.orders and INSERT/UPDATE/DELETE on
+-- public.messenger_sessions and public.messenger_order_items.
+-- No anonymous browser workflow was found in the current dashboard source.
+-- Before revoking these rights, verify there is no external client, legacy
+-- mobile app, scheduled job or third-party integration relying on them.
+--
+-- authenticated has INSERT/UPDATE/DELETE on messenger_sessions and
+-- messenger_order_items. The current dashboard has no direct calls to these
+-- tables; Messenger server routes use the server-side client. Confirm this
+-- against every deployed client/integration before considering revocation.
+--
+-- REFERENCES and TRIGGER grants also appear broader than runtime needs.
+-- Review them separately after checking schema-owner/deployment workflows;
+-- do not bundle them into Phase 1.
+--
+-- Do NOT change:
+--   * authenticated access needed by the current dashboard to orders,
+--     finance_entries, order_history, company_settings and admin_users;
+--   * service_role access used by server API routes;
+--   * server-only execute grants for receive_assigned_order_payment and
+--     mark_order_unpaid_balance_paid;
+--   * RLS policies or table ownership in this grant-only hardening step.
+--
+-- ISOLATED TEST CHECKLIST:
+--   1. Snapshot current grants, policies, triggers and role memberships.
+--   2. Apply Phase 1 in a disposable local/test database only.
+--   3. Confirm the verification query returns false for every row.
+--   4. Confirm anon cannot TRUNCATE the listed tables through SQL/API.
+--   5. Confirm authenticated users still sign in and can perform intended
+--      dashboard workflows: create/read/edit orders, finance entries,
+--      read order history, and read/save company settings.
+--   6. Confirm Messenger webhook, photo lookup and PDF routes still work
+--      using server-side credentials in a test environment.
+--   7. Confirm service_role RPC calls and existing payment flows still work.
+--   8. Re-run RLS/policy/grant audit and the full application test suite.
+--   9. Only after explicit approval, prepare a separately reviewed production
+--      migration with a maintenance/rollback plan.
+--
+-- LIMITATION:
+--   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
+--   This proposal removes an unnecessary database privilege; it is not a
+--   claim that an active attack or successful data deletion has occurred.
