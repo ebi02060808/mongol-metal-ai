@@ -48,6 +48,7 @@ on:
       - "tests/meta-webhook-event-normalizer.test.js"
       - "tests/webhook-signature-probe.test.js"
       - "tests/*.test.js"
+      - "tests/sql/**/*.sql"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
 
@@ -71,3 +72,27 @@ jobs:
         run: for file in api/*.js lib/*.js; do node --check "$file"; done
       - name: Run all Node contract and security tests
         run: node --test tests/*.test.js
+
+  postgres-privilege-rehearsal:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: privilege_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d privilege_rehearsal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Run synthetic privilege and RLS rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/privilege-rehearsal.sql
