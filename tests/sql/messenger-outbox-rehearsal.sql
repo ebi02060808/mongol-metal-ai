@@ -173,9 +173,9 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM messenger_outbox_rehearsal
-    WHERE id = claimed_id AND status = 'processing' AND attempt_count = 2
+    WHERE id = claimed_id AND status = 'processing' AND attempt_count = 3
   ) THEN
-    RAISE EXCEPTION 'retry claim did not increment attempt count';
+    RAISE EXCEPTION 'retry claim did not increment attempt count after lease recovery';
   END IF;
 
   -- Success clears the lease and records the accepted send time.
