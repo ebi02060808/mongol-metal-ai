@@ -127,6 +127,24 @@ ORDER BY c.relname, r.rolname;
 --   schema-and-policy baseline in a disposable local/test database and run
 --   the application/API tests against that environment.
 
+-- SUPABASE ADVISOR SNAPSHOT (read-only, 2026-12-04):
+--   SECURITY:
+--     * WARN: leaked-password protection is disabled in Supabase Auth.
+--       Enable through Auth password-security settings after reviewing
+--       sign-in UX; this is a dashboard setting, not SQL.
+--   PERFORMANCE:
+--     * INFO: orders_assigned_to_fkey has no covering index. Verify exact
+--       child columns and query patterns before proposing an index; none
+--       was created.
+--     * WARN: finance_entries has multiple permissive authenticated SELECT
+--       policies. Review consolidation without changing employee/admin
+--       visibility; no policy was modified.
+--     * INFO: 12 indexes were reported unused in this advisor snapshot.
+--       Do NOT drop them solely on this observation; usage may reset and
+--       some indexes may support rare or constraint-related operations.
+--   These are advisor findings, not proof of an exploit or incident.
+--   No Auth setting, index, or policy was changed.
+
 -- LIMITATION:
 --   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
 --   This proposal removes an unnecessary database privilege; it is not a
