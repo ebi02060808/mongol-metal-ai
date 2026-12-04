@@ -99,3 +99,26 @@ Do not proceed to route integration or production if:
 ## 8. Explicit safety boundary
 
 This document is a design and migration plan only. No production API route, Supabase schema, RLS/grant/RPC, Storage bucket/policy/object, Messenger Page token, webhook setting, customer record, or deployment was changed. Production multi-company cutover remains **NO-GO** until the prerequisites and isolated integration evidence above are complete.
+
+## 9. Code-level verification of the current routes
+
+A source review of both route files on this branch confirms the following concrete behavior:
+
+### `api/get-order-photos.js`
+- The order query is scoped by `orders.id` and legacy `orders.user_id = ownerUserId`; employees are additionally checked against `assigned_to` unless `can_view_all_orders === true`.
+- After that authorization check, the route queries `messenger_sessions` using only `order_number = order.messenger_order_number`. It does not constrain the session by a Page connection, company, sender, or a unique session identifier tied to the order.
+- It collects every returned session's `order_id`, queries `messenger_order_photos.order_id` with those values, and signs each returned `file_path`.
+- Therefore, if more than one session has the same order number, photos from all those sessions are eligible for the response. The route does not currently invoke `resolveLegacyPhotoOrderMapping`.
+
+### `api/get-order-photo-statuses.js`
+- Requested orders are scoped to the legacy owner and filtered for employee visibility.
+- The route groups visible orders by `messenger_order_number`, queries sessions by those order numbers, and maps each photo-bearing session back to every visible order in that number group.
+- This is the concrete fan-out risk: a single matching photo session can mark multiple visible orders with the same Messenger order number.
+- The route does not currently invoke `resolveLegacyPhotoOrderMapping`.
+
+### What remains unproven
+- The code demonstrates that `messenger_order_photos.order_id` is compared with `messenger_sessions.order_id`; it does **not** prove that this UUID is a direct `orders.id` reference. The production type mismatch against bigint `orders.id` remains unresolved.
+- Source inspection cannot establish whether any real production rows currently contain duplicate order numbers, ambiguous sessions, cross-Page collisions, or orphaned Storage objects. The Supabase read-only connection failed authentication, so no live rows were inspected.
+- The pure resolver and its Node tests are defensive contract coverage only. They are not imported by either production API route and do not fix the live behavior.
+
+This section records source-level findings only. No route, schema, record, Storage object, or deployment was changed.
