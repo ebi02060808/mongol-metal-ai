@@ -57,8 +57,8 @@ test("Meta webhook verifies the raw request before reading the verified payload"
 test("Meta webhook does not log customer identifiers, message text, filenames, or Storage paths", () => {
   assert.doesNotMatch(
     webhookRoute,
-    /console\\.(?:log|info|warn)\\([\\s\\S]{0,180}\\b(?:senderId|messageText|fileName|pdfPath)\\b/
+    /console\.(?:log|info|warn)\([\s\S]{0,180}\b(?:senderId|messageText|fileName|pdfPath)\b/
   );
-  assert.doesNotMatch(webhookRoute, /console\\.log\\(["']Message:/);
-  assert.doesNotMatch(webhookRoute, /console\\.log\\(["']Customer:/);
+  assert.doesNotMatch(webhookRoute, /console\.log\(["']Message:/);
+  assert.doesNotMatch(webhookRoute, /console\.log\(["']Customer:/);
 });
