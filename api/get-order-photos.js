@@ -1,11 +1,8 @@
-import {
-  signAuthorizedLegacyOrderPhotos,
-  resolveLegacyPhotoMemberAccess,
-  resolveLegacyPhotoOrderAccess
-} from "../lib/legacy-photo-api-policy.js";
-
-
-export default async function handler(req, res) {
+export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabaseSecretKey } = {}) {
+  if (typeof createClient !== "function") {
+    throw new TypeError("createClient dependency is required");
+  }
+  return async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
@@ -24,12 +21,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { createClient } = await import("@supabase/supabase-js");
-
-    const supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SECRET_KEY
-    );
+    const supabase = createClient(supabaseUrl, supabaseSecretKey);
 
     // Нэвтэрсэн хэрэглэгчийг шалгах
     const { data: authData, error: authError } =
@@ -180,4 +172,14 @@ export default async function handler(req, res) {
       message: "Зураг авах үед алдаа гарлаа."
     });
   }
+  };
+}
+
+export default async function handler(req, res) {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createGetOrderPhotosHandler({
+    createClient,
+    supabaseUrl: process.env.SUPABASE_URL,
+    supabaseSecretKey: process.env.SUPABASE_SECRET_KEY
+  })(req, res);
 }
