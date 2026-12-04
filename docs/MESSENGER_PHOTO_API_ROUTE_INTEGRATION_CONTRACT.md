@@ -112,11 +112,11 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 - The stable-draft reconciliation helper now refuses to link drafts unless `draft_status === "confirmed"`. This is a pure helper guard, not a database-enforced lifecycle constraint.
 
 ### Verified CI evidence
-- GitHub Actions run `47325723282` completed successfully on commit `915b7cc88943388a8b626baeeb3ab9610715493d`.
+- GitHub Actions run `47326206824` completed successfully on commit `915b7cc88943388a8b626baeeb3ab9610715493d`.
 - CI checked JavaScript syntax for every `api/*.js` and `lib/*.js` file.
-- CI ran every `tests/*.test.js` file: **231 tests passed, 0 failed**.
+- CI ran every `tests/*.test.js` file: **233 tests passed, 0 failed**.
 - This complete run includes the mocked photo API handler tests and the previously separate company-action, legacy compatibility, and static API security contract tests.
-- The mocked photo route suite currently contains 14 HTTP-handler cases. These validate the mocked query/client behavior only; they do not execute against PostgreSQL or Supabase.
+- The mocked photo route suite currently contains 16 HTTP-handler cases. These validate the mocked query/client behavior only; they do not execute against PostgreSQL or Supabase.
 
 ### Still not proven / required gates
 - No live Supabase integration, PostgreSQL FK/RLS/GRANT, Storage policy, RPC transaction, concurrency, or real Meta webhook integration test has been run.
