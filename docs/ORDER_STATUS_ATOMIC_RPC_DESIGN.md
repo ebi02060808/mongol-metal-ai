@@ -41,18 +41,19 @@ No new RPC may silently broaden an employee's permissions or bypass assignment c
 
 Create one narrowly scoped server-only database operation for the status transition. It should own every database write that must succeed or fail together:
 
-1. Resolve and validate the actor against `admin_users`; derive the owner from the stored employee row, not from a client-provided owner ID.
-2. Lock the target order row with `SELECT ... FOR UPDATE`, scoped to the resolved owner.
-3. Re-check current status, assignment, role/capabilities, production/installation state, and all amount/date/method bounds after acquiring the lock.
-4. Check and reserve the idempotency key.
-5. Insert or update the confirmation income row, if this is a confirmation transition.
-6. Insert remaining income, if this is a completion transition and the existing rules require it.
-7. Calculate the order's paid amount and unpaid balance from the same transaction-visible finance rows.
-8. Update order status and unpaid balance.
-9. Write payment and status history with the authenticated actor ID as part of the same transaction. Avoid the current timestamp-window lookup followed by a separate actor update.
-10. Store the final RPC response against the idempotency key.
-11. Insert an outbound notification event into an outbox table, if the transition requires a Messenger notification.
-12. Return the response. Any exception must roll back every database write above.
+1. The API route validates the bearer token with Supabase Auth and obtains `user.id` from `auth.getUser(accessToken)`. The route, not the browser request body, supplies this actor ID to the RPC. Never accept `actor_user_id`, role, capability, or owner identity directly from client JSON.
+2. Resolve and validate that actor against `admin_users`; derive the owner from the stored employee row, not from a client-provided owner ID. This is a trusted-server boundary: a `service_role` RPC cannot independently prove which end user supplied the original bearer token, so every caller must authenticate first and pass only the server-verified actor ID.
+3. Lock the target order row with `SELECT ... FOR UPDATE`, scoped to the resolved owner.
+4. Re-check current status, assignment, role/capabilities, production/installation state, and all amount/date/method bounds after acquiring the lock.
+5. Check and reserve the idempotency key.
+6. Insert or update the confirmation income row, if this is a confirmation transition.
+7. Insert remaining income, if this is a completion transition and the existing rules require it.
+8. Calculate the order's paid amount and unpaid balance from the same transaction-visible finance rows.
+9. Update order status and unpaid balance.
+10. Write payment and status history with the authenticated actor ID as part of the same transaction. Avoid the current timestamp-window lookup followed by a separate actor update.
+11. Store the final RPC response against the idempotency key.
+12. Insert an outbound notification event into an outbox table, if the transition requires a Messenger notification.
+13. Return the response. Any exception must roll back every database write above.
 
 A PostgreSQL function call is a single database transaction; several independent `supabase.from(...)` requests from JavaScript are not one transaction. Use a database function/RPC for the multi-statement operation.
 
@@ -79,7 +80,7 @@ Instead:
 - Commit an outbox event in the same transaction as the status transition.
 - A separate server worker/API delivery step reads pending outbox events and sends the message after commit.
 - Mark an event delivered only after a successful provider response; retry transient failures with a bounded policy.
-- Give each outbox event a unique event key so retries cannot create duplicate logical messages.
+- Give each outbox event a unique event key so the database does not create duplicate logical events. Unless Meta provides a usable idempotency mechanism for this message type, delivery is at-least-once: a timeout after Meta accepts a message can still cause a duplicate on retry. Do not promise exactly-once external delivery.
 - Do not put message text, sender IDs, tokens, or private Storage paths in logs.
 - Keep the current global Page token limitation explicit; do not use this work as a shortcut to enable multi-Page routing.
 
@@ -94,7 +95,7 @@ If an outbox worker is not available yet, keep notification delivery outside the
 - Never accept client-supplied role, capability, owner identity, paid amount, or calculated balance as authority.
 - Do not weaken or broaden the existing RPC grants for payment operations.
 
-The previous live audit found that the current payment RPCs accept actor/owner IDs as parameters and rely on the trusted service-role route to establish actor identity. Every future server caller must repeat that validation; a new status RPC should also re-check the stored `admin_users` row inside its transaction.
+The previous live audit found that the current payment RPCs accept actor/owner IDs as parameters and rely on the trusted service-role route to establish actor identity. Every future server caller must repeat that validation; a new status RPC should also re-check the stored `admin_users` row inside its transaction. Because the server uses `service_role`, the database function sees the service role rather than the end-user JWT; the actor ID parameter is therefore trusted only because it is populated after server-side bearer-token verification. Keep the RPC inaccessible to browser roles and never expose the service key.
 
 ## 7. Required schema facts before writing SQL
 
