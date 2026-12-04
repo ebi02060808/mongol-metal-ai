@@ -102,7 +102,7 @@ The previous live audit found that the current payment RPCs accept actor/owner I
 The Supabase MCP connection is now working for read-only project/catalog inspection. On 2026-12-04, the project reported `ACTIVE_HEALTHY` (Postgres 17.11), and verbose table inspection returned the current public table definitions. A read-only catalog query also returned both payment RPC definitions and their ACLs. The following additional facts still require inspection before SQL can be safely authored:
 
 - Exact indexes, all constraints, and full schema for any additional tables touched by the transition. The four core tables' columns, types, defaults, primary keys, foreign keys, and listed check constraints have now been read.
-- `orders` has `orders_assign_creator` (BEFORE INSERT) and `orders_capture_history` (AFTER INSERT/UPDATE/DELETE) triggers. The trigger function definitions and any side effects still need review.
+- `orders` has `orders_assign_creator` (BEFORE INSERT) and `orders_capture_history` (AFTER INSERT/UPDATE/DELETE) triggers. Their bodies have now been read: `assign_new_order_to_creator()` is SECURITY DEFINER with `search_path=public,auth`; it uses qualified `public.admin_users` and `auth.uid()`, auto-assigning employee-created orders to that employee and defaulting admin-created orders to the admin when no assignee is supplied. `capture_order_history()` is SECURITY DEFINER with an empty search_path; it writes `created`/`updated`/`deleted` rows and skips updates when its selected old/new JSON fields are unchanged. It records `auth.uid()` as actor. Review whether the creator trigger should also use an empty search_path in a separately tested hardening change; do not change it as part of the RPC cutover.
 - Both payment RPC definitions and ACLs have now been read: `SECURITY INVOKER` (`prosecdef=false`), owned by `postgres`, with execute grants shown only for `postgres` and `service_role`. Their helper/trigger dependencies still need review.
 - Existing payment categories and the precise duplicate-income/update behavior.
 - The inspected RLS policies currently include owner/admin order update/delete, member order insert/read, admin finance management, assigned-employee income read, and scoped order-history read. Review all remaining table policies and grants before implementation. The inspected four core tables report RLS enabled.
@@ -137,7 +137,7 @@ Run in an isolated database with synthetic Company A / Company B fixtures and no
 ## 9. Safe implementation sequence
 
 1. Restore a verified schema backup to an isolated development database.
-2. Continue read-only catalog inspection: retrieve trigger-function bodies, all relevant indexes/constraints, remaining policies/grants, and notification dependencies.
+2. Continue read-only catalog inspection for remaining table policies/grants, notification dependencies, and full API/trigger interaction; assess the creator trigger's SECURITY DEFINER search_path as a separate hardening item.
 3. Implement the RPC and idempotency/outbox schema as a reviewed migration draft.
 4. Execute only in the isolated database; run failure-injection and concurrency tests.
 5. Run Supabase security/performance advisors and inspect function ACLs.
@@ -147,7 +147,7 @@ Run in an isolated database with synthetic Company A / Company B fixtures and no
 
 ## 10. Explicit non-actions
 
-- Read-only `SELECT` catalog queries were executed to inspect schema, RPC definitions/ACLs, triggers, and RLS policies; no SQL changes were executed or applied.
+- Read-only `SELECT` catalog queries were executed to inspect schema, RPC definitions/ACLs, trigger bodies, indexes/constraints, schema CREATE privileges, and RLS policies; no SQL changes were executed or applied.
 - No production or development Supabase table, function, trigger, grant, policy, or data was changed.
 - No API route was wired to a new RPC.
 - No Messenger notification or Page token behavior was changed.
