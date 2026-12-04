@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   signAuthorizedLegacyOrderPhotos,
-  resolveAuthorizedLegacyPhotoStatuses
+  resolveAuthorizedLegacyPhotoStatuses,
+  resolveLegacyPhotoMemberAccess,
+  resolveLegacyPhotoOrderAccess
 } from "../lib/legacy-photo-api-policy.js";
 
 const order = { id: 101, messenger_order_number: "MP-101" };
@@ -121,4 +123,107 @@ test("requires a signing callback and fails closed without invoking Storage", as
   assert.equal(result.ok, false);
   assert.equal(result.reason, "signed_url_callback_required");
   assert.deepEqual(result.photos, []);
+});
+
+
+test("member access accepts only the authenticated admin or employee record", () => {
+  assert.deepEqual(resolveLegacyPhotoMemberAccess({
+    userId: "admin-1",
+    member: { user_id: "admin-1", role: "admin", owner_user_id: null }
+  }), {
+    ok: true,
+    ownerUserId: "admin-1",
+    role: "admin",
+    canViewAllOrders: false
+  });
+
+  assert.equal(resolveLegacyPhotoMemberAccess({
+    userId: "employee-1",
+    member: { user_id: "someone-else", role: "admin" }
+  }).ok, false);
+  assert.equal(resolveLegacyPhotoMemberAccess({
+    userId: "user-1",
+    member: { user_id: "user-1", role: "viewer" }
+  }).ok, false);
+});
+
+test("member access preserves the legacy owner scope for employees", () => {
+  const result = resolveLegacyPhotoMemberAccess({
+    userId: "employee-1",
+    member: {
+      user_id: "employee-1",
+      role: "employee",
+      owner_user_id: "company-owner",
+      can_view_all_orders: false
+    }
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    ownerUserId: "company-owner",
+    role: "employee",
+    canViewAllOrders: false
+  });
+});
+
+test("admin can read an owner-scoped order regardless of assignment", () => {
+  const memberAccess = resolveLegacyPhotoMemberAccess({
+    userId: "admin-1",
+    member: { user_id: "admin-1", role: "admin" }
+  });
+  assert.deepEqual(resolveLegacyPhotoOrderAccess({
+    userId: "admin-1",
+    memberAccess,
+    order: { id: 10, assigned_to: "employee-2" }
+  }), { ok: true });
+});
+
+test("employee can read assigned order but cannot read unassigned order", () => {
+  const memberAccess = resolveLegacyPhotoMemberAccess({
+    userId: "employee-1",
+    member: {
+      user_id: "employee-1",
+      role: "employee",
+      can_view_all_orders: false
+    }
+  });
+  assert.deepEqual(resolveLegacyPhotoOrderAccess({
+    userId: "employee-1",
+    memberAccess,
+    order: { id: 11, assigned_to: "employee-1" }
+  }), { ok: true });
+  assert.deepEqual(resolveLegacyPhotoOrderAccess({
+    userId: "employee-1",
+    memberAccess,
+    order: { id: 12, assigned_to: "employee-2" }
+  }), { ok: false, reason: "legacy_photo_order_not_assigned" });
+});
+
+test("employee read-all permission is honored only when exactly true", () => {
+  const memberAccess = resolveLegacyPhotoMemberAccess({
+    userId: "employee-1",
+    member: {
+      user_id: "employee-1",
+      role: "employee",
+      can_view_all_orders: true
+    }
+  });
+  assert.deepEqual(resolveLegacyPhotoOrderAccess({
+    userId: "employee-1",
+    memberAccess,
+    order: { id: 13, assigned_to: "employee-2" }
+  }), { ok: true });
+
+  const untrustedGrant = resolveLegacyPhotoMemberAccess({
+    userId: "employee-1",
+    member: {
+      user_id: "employee-1",
+      role: "employee",
+      can_view_all_orders: "true"
+    }
+  });
+  assert.deepEqual(resolveLegacyPhotoOrderAccess({
+    userId: "employee-1",
+    memberAccess: untrustedGrant,
+    order: { id: 14, assigned_to: "employee-2" }
+  }), { ok: false, reason: "legacy_photo_order_not_assigned" });
 });
