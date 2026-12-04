@@ -12,37 +12,36 @@ A database transaction cannot atomically commit PostgreSQL changes and a Meta Gr
 4. A worker claims pending outbox rows using a short database transaction and a lease (typically `FOR UPDATE SKIP LOCKED`).
 5. The worker resolves the active Page connection and obtains its Page-specific credential at send time from trusted server-side storage. The credential is never copied into the outbox payload.
 6. Call Meta outside the database transaction.
-7. Persist success or a classified failure in a separate transaction.
+7. Persist success or a classified failure in a separate transaction, but only while the worker still owns the lease.
 
 If the event transaction rolls back, neither the business change nor the outbox row should remain. If it commits, the worker can retry the external effect independently.
 
 ## Identity and uniqueness
 
-The pure helper creates a deterministic key from:
-
-- company ID
-- Page connection ID
-- event receipt ID
-- effect type
-- recipient ID
-
-The production database should enforce a unique constraint on the same logical scope. This prevents two concurrent workers or repeated business logic from creating duplicate intents for the same effect. A different Page connection has a separate key, even if the receipt/effect/recipient values otherwise match.
+The pure helper creates a deterministic key from company ID, Page connection ID, event receipt ID, effect type, and recipient ID. The production database should enforce a unique constraint on the same logical scope. This prevents duplicate intents for the same effect. A different Page connection has a separate key.
 
 The helper's key is a contract, not a concurrency lock. The database unique constraint and transaction are authoritative.
 
 ## Payload and credential boundary
 
-Outbox payloads may contain only the minimum intended outbound content or stable attachment references needed by the worker. Do not store:
-
-- Page access tokens or encrypted token values
-- Meta app secrets or authorization headers
-- passwords, private keys, or credentials
-- raw inbound webhook payloads
-- unnecessary customer data
+Outbox payloads may contain only the minimum intended outbound content or stable attachment references needed by the worker. Never store Page access tokens, encrypted tokens, Meta app secrets, authorization headers, passwords, private keys, raw inbound webhook payloads, or unnecessary customer data.
 
 The pure helper rejects credential-like field names recursively. This is a guardrail, not a substitute for server-side schema validation and code review.
 
 At send time, the worker must re-check that the company is active and the Page connection is active and still belongs to that company. It must never select a global `PAGE_ACCESS_TOKEN` for a multi-tenant send.
+
+## Worker claim, lease and stale-worker fencing
+
+Each successful claim must set both a lease expiry and a fresh, unpredictable lease token. The token is an ownership/fencing value, not a Meta credential. Store it only in the protected outbox row and worker memory; never log it or expose it to a browser.
+
+- A worker claims a bounded batch in a short transaction using `FOR UPDATE SKIP LOCKED`, then commits before making network calls.
+- Pending and due retryable rows may be claimed. An expired processing lease may be reclaimed only after the database confirms expiry.
+- Reclaiming replaces the lease token and increments the attempt count.
+- Every completion update (`sent`, `retryable_failed`, or `dead_letter`) must include a compare-and-set predicate for the current lease token and processing status.
+- If the update affects zero rows, the worker lost ownership and must not overwrite the newer worker's state.
+- The pure helper models this rule: stale tokens are rejected for success and failure transitions.
+
+The lease token prevents a stale worker from overwriting the database state after recovery. It cannot cancel an HTTP request already in flight. A timeout around the lease boundary can therefore still produce an ambiguous external send; use a suitable lease duration/heartbeat and preserve the duplicate-risk policy below.
 
 ## Lifecycle
 
@@ -50,26 +49,17 @@ Suggested states:
 
 - `pending`: committed and ready to be claimed
 - `processing`: leased by one worker; attempt count incremented
-- `sent`: Meta accepted the send and the worker recorded success
+- `sent`: Meta accepted the send and the current lease owner recorded success
 - `retryable_failed`: a transient failure; retry after `next_attempt_at`
 - `dead_letter`: permanent failure or retry limit reached; requires review
 
-A lease expiry permits recovery of work abandoned by a crashed worker. Recovery must use a bounded retry policy and preserve attempt/error metadata. Use structured error codes, not raw tokens, request headers, or full sensitive API responses.
-
-The helper models explicit claim, success, retryable-failure, and dead-letter transitions. It does not implement database locking, lease recovery, exponential backoff, or the worker itself.
+Lease recovery must be bounded and preserve attempt/error metadata. Apply exponential backoff with a maximum delay and a maximum attempt count. Use structured error codes, not raw tokens, request headers, or full sensitive API responses.
 
 ## Delivery semantics and duplicate risk
 
 A database outbox provides durable at-least-once dispatch attempts; it does not guarantee exactly-once delivery to a recipient. Some Meta send requests may succeed remotely while the network response is lost. Retrying such an ambiguous request can send a duplicate because the external API may not provide an idempotency key for that operation.
 
-Before enabling retries for each effect type, define:
-- which Meta response constitutes accepted delivery
-- how timeouts and connection resets are classified
-- whether an operation supports a provider idempotency mechanism
-- whether duplicate sends are acceptable or need an operator review state
-- a maximum attempt count and backoff schedule
-
-Do not blindly retry an ambiguous send as though it were certainly rejected.
+Classify ambiguous timeouts separately from definite rejection. For effects where a duplicate would be harmful, route ambiguous outcomes to operator review rather than blindly retrying.
 
 ## Production gates (not completed)
 
@@ -77,7 +67,7 @@ Before production implementation:
 - review the table schema, foreign keys, unique constraints, indexes, RLS, grants, and service-role access in isolation
 - prove atomic event receipt + business write + outbox insert behavior
 - prove concurrent claims cannot lease the same row
-- prove expired-lease recovery and retry limits
+- prove expired-lease recovery replaces the token and stale workers cannot write results
 - verify every send is Page-scoped and uses the current active connection credential
 - test credential redaction and logs, Meta failures, timeouts, and ambiguous outcomes
 - regression-test existing single-tenant Mongol Metal order, quote PDF, and quick-reply workflows
