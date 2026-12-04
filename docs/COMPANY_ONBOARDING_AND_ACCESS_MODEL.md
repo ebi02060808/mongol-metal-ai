@@ -25,7 +25,7 @@ Keep the existing employee registration page and add a separate company onboardi
 | Future company invitation | Invited employee/manager/accountant | Auth user linked to a company only after server-side invitation validation |
 | Existing `index.html` login | All approved users | Authenticated session, then resolve active company memberships |
 
-The public company registration page must not allow a visitor to submit `role=platform_admin`, `owner`, `admin`, permissions, or an arbitrary `company_id` and have those values trusted.
+The public company registration page must not allow a visitor to submit `role=platform_admin`, `owner`, `company_admin`, permissions, or an arbitrary `company_id` and have those values trusted.
 
 ## 3. Company owner onboarding lifecycle
 
@@ -43,7 +43,7 @@ The exact atomicity strategy (database transaction/RPC or server-side orchestrat
 
 ## 4. Employee invitation lifecycle
 
-1. Company owner/admin enters employee email, name (optional until accepted), role, and a limited permission set.
+1. Company owner/company_admin enters employee email, name (optional until accepted), role, and a limited permission set.
 2. Server authenticates the inviter and verifies active company membership plus permission to invite.
 3. Server creates a single-use, expiring invitation bound to company ID, intended email, role, and permitted permissions.
 4. Invitee signs in or creates an Auth account and verifies email as required.
@@ -62,7 +62,7 @@ Invitations must be single-use, expire, and never expose raw secret tokens in lo
 
 ### Company level
 - `owner`: full control of their own company, membership, modules, integrations, and billing settings.
-- `admin`: company administration delegated by owner; cannot transfer ownership or close the company unless explicitly granted.
+- `company_admin`: company administration delegated by owner; cannot transfer ownership or close the company unless explicitly granted.
 - `manager`: selected operational modules and staff coordination.
 - `accountant`: finance records and reports within the company; no implicit staff/integration administration.
 - `employee`: only assigned modules and actions.
@@ -97,7 +97,7 @@ For browser-direct table access, RLS must independently enforce the same members
 - Keep `register.html` as employee registration until a separately tested replacement is approved.
 - Keep `admin_users` and existing permission columns during the transition.
 - Add the new company onboarding pages/routes separately; do not rewrite the current login or dashboard at the same time as the database migration.
-- For the initial Metal company, create memberships only from the verified existing owner/admin/employee mapping.
+- For the initial Metal company, create memberships only from the verified existing owner/company_admin/employee mapping.
 - Compare each legacy employee permission with its new membership permission before cutover.
 - Preserve current login, order entry, staff management, payments, production progress, Messenger, and finance behavior.
 - Provide a rollback path that leaves the legacy access model usable until the new model has passed all tests.
