@@ -47,9 +47,9 @@ Recommended order after all foundation gates pass:
 
 ## Current test evidence
 
-- Full branch CI run `47326889564` completed successfully.
-- The workflow installed runtime dependencies, verified the dependency tree, ran `npm audit --omit=dev` with 0 vulnerabilities, syntax-checked all `api/*.js` and `lib/*.js` files, and ran every `tests/*.test.js` file: **237 tests passed, 0 failed**.
-- Coverage includes pure tenant/membership contracts, legacy permission mapping, Messenger routing/idempotency contracts, static API security checks, mocked photo API handlers, bigint boundary checks, and a jsPDF output smoke test.
+- Full branch CI run `47327754235` completed successfully.
+- The workflow installed runtime dependencies, verified the dependency tree, ran `npm audit --omit=dev` with 0 vulnerabilities, syntax-checked all `api/*.js` and `lib/*.js` files, and ran every `tests/*.test.js` file: **244 tests passed, 0 failed**.
+- Coverage includes pure tenant/membership contracts, legacy permission mapping, Messenger routing/idempotency contracts, static authorization checks across legacy APIs, mocked photo API handlers, bigint boundary checks, webhook privacy/signature-order checks, and a jsPDF output smoke test.
 - These tests are synthetic Node tests and mocked handlers. They are not live route-to-Supabase, PostgreSQL, RLS, RPC, Storage, concurrency, or full tenant-isolation integration tests.
 
 ## Explicit non-actions
