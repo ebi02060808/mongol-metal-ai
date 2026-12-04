@@ -4,6 +4,6 @@
   "type": "module",
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
-    "jspdf": "^2.5.2"
+    "jspdf": "^4.2.1"
   }
 }
