@@ -21,7 +21,8 @@ The API source-contract tests now pass, but they prove only that selected legacy
 | Page token routing | Exactly one active Page connection per verified webhook Page ID; encrypted server-only token lookup; no global-token fallback | NOT WIRED — webhook still uses legacy global token |
 | Authorization parity | Route-specific old-vs-new decision tests for roles, capabilities, assignments, status transitions, payments, and admin-only actions | PARTIAL — pure helper and static source tests only |
 | Database enforcement | RLS negative tests, RPC grants/identity checks, Storage ownership tests, uniqueness/concurrency tests | NOT RUN |
-| Status/payment atomicity | Move confirmation/completion multi-write flows into database transactions or idempotent RPCs; enforce unique payment event keys and test concurrent duplicate submissions | BLOCKED — current status route performs separate finance/order/history writes with compensating cleanup; concurrency safety is not proven |
+| Status/payment atomicity | Move confirmation/completion multi-write flows into one transaction; enforce idempotency and test concurrent requests | PARTIAL — existing employee-payment and final-balance RPCs were previously audited as transactional; `update-order-status` confirmation/completion still uses separate writes. New design: `docs/ORDER_STATUS_ATOMIC_RPC_DESIGN.md` |
+| Payment RPC verification | Re-check current RPC definitions, grants, and concurrent behavior in an isolated DB | BLOCKED — previous live audit exists, but current read-only Supabase catalog connection fails with `28P01`; no new live verification performed |
 | Operational safety | Idempotency, audit trail, retry/outbox behavior, rollback and recovery rehearsal | DESIGN / PARTIAL |
 
 ## Safe migration sequence
