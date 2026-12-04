@@ -102,26 +102,35 @@ This document is a design and migration plan only. No production API route, Supa
 
 ## 9. Code-level verification of the current routes
 
-A source review of both route files on this branch confirms the following concrete behavior:
+The earlier source-only findings below have been superseded by the containment changes on branch `messenger-webhook-event-contracts`. Current behavior is:
 
 ### `api/get-order-photos.js`
-- The order query is scoped by `orders.id` and legacy `orders.user_id = ownerUserId`; employees are additionally checked against `assigned_to` unless `can_view_all_orders === true`.
-- After that authorization check, the route queries `messenger_sessions` using only `order_number = order.messenger_order_number`. It does not constrain the session by a Page connection, company, sender, or a unique session identifier tied to the order.
-- It collects every returned session's `order_id`, queries `messenger_order_photos.order_id` with those values, and signs each returned `file_path`.
-- Therefore, if more than one session has the same order number, photos from all those sessions are eligible for the response. The route does not currently invoke `resolveLegacyPhotoOrderMapping`.
+- Authenticates the bearer token through Supabase Auth.
+- Resolves the `admin_users` row by the authenticated `user_id` and accepts only `admin` or `employee`.
+- Resolves the legacy owner scope from that server-returned member row.
+- Fetches the order with both `id` and `user_id = ownerUserId`.
+- Applies employee assignment/read-all policy before any Messenger session or photo query.
+- Calls the shared legacy photo mapping/signing policy. It signs only DB-returned photo rows mapped to the requested visible order; ambiguous session mapping fails closed before Storage signing.
+- Does not accept a Storage path from request input and does not return the raw object path.
 
 ### `api/get-order-photo-statuses.js`
-- Requested orders are scoped to the legacy owner and filtered for employee visibility.
-- The route groups visible orders by `messenger_order_number`, queries sessions by those order numbers, and maps each photo-bearing session back to every visible order in that number group.
-- This is the concrete fan-out risk: a single matching photo session can mark multiple visible orders with the same Messenger order number.
-- The route does not currently invoke `resolveLegacyPhotoOrderMapping`.
+- Authenticates the bearer token and resolves the legacy member row by authenticated user ID.
+- Fetches requested orders under the legacy owner scope.
+- Filters employee-visible orders before Messenger session/photo lookup.
+- Calls the shared mapping resolver with only visible orders, returned sessions, and photo session IDs.
+- Duplicate visible order numbers or ambiguous session mapping return a generic conflict rather than marking multiple orders as photo-bearing.
 
-### What remains unproven
-- The code demonstrates that `messenger_order_photos.order_id` is compared with `messenger_sessions.order_id`; it does **not** prove that this UUID is a direct `orders.id` reference. The production type mismatch against bigint `orders.id` remains unresolved.
-- Source inspection cannot establish whether any real production rows currently contain duplicate order numbers, ambiguous sessions, cross-Page collisions, or orphaned Storage objects. The Supabase read-only connection failed authentication, so no live rows were inspected.
-- The pure resolver and its Node tests are defensive contract coverage only. They are not imported by either production API route and do not fix the live behavior.
+### Testability and verified behavior
+- Both routes expose dependency-injected handler factories for mocked HTTP-handler tests; default exports dynamically load the Supabase client.
+- Shared helper and handler tests cover owner scope, authenticated member identity, admin access, employee assignment, strict boolean read-all, ambiguous mapping, unknown/malformed photo rows, and signing failure behavior.
+- The full CI workflow now runs every `tests/*.test.js` file and checks syntax for all `api/*.js` and `lib/*.js` files.
+- Latest full CI run `47325592643`: 224 tests passed, 0 failed. This is synthetic Node/mocked-handler evidence, not live Supabase integration.
 
-This section records source-level findings only. No route, schema, record, Storage object, or deployment was changed.
+### Remaining limitations
+- Both routes still discover historical Messenger sessions using human-readable order numbers. The resolver prevents known ambiguous mappings from being returned, but it does not create a durable Page/company/draft/order relationship.
+- Batch visibility logic and route query behavior are exercised with a mocked Supabase client; actual PostgREST query behavior and database authorization are not verified.
+- Production schema, duplicate order-number counts, orphan UUIDs, and Storage object inventory remain unverified because the read-only Supabase connector authentication failed.
+- This patch is temporary legacy containment, not multi-company support. No route has been deployed.
 
 ## 10. Webhook photo and order data-lineage findings
 
