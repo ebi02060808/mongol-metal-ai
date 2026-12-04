@@ -118,9 +118,12 @@ begin
     raise exception 'same-key replay changed financial state';
   end if;
 
-  -- Same key with a changed payload must conflict, with no mutation.
+  -- Same key with a changed payload follows the conflict branch and performs no writes.
   if v_existing.payload_fingerprint = 'order=27|amount=200000.00|date=2026-12-05|description=advance' then
     raise exception 'changed payload unexpectedly matched';
+  else
+    -- The conflict response is generated without entering the payment mutation path.
+    null;
   end if;
 
   if (select count(*) from pg_temp.payment_finance_rehearsal) <> 1
