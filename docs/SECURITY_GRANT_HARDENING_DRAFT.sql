@@ -25,6 +25,12 @@
 --   * Messenger API handlers use the server-side Supabase client. Do not
 --       expose or change its service key.
 --   * Existing payment RPC execute rights are server-only; leave them intact.
+--   * A second ACL-level inspection confirmed the listed TRUNCATE grants
+--     are direct grants made by postgres, not PUBLIC grants. The PostgREST
+--     authenticator role is a member of anon/authenticated; no unexpected
+--     membership chain was found for those API roles.
+--   * company_settings currently has the authenticated TRUNCATE grant only;
+--     the REVOKE for anon on that table is intentionally harmless/idempotent.
 --
 -- PHASE 1 — narrow, high-confidence privilege removal.
 -- TRUNCATE is not filtered by RLS. Remove only the currently unnecessary
