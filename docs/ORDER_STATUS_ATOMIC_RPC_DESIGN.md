@@ -137,7 +137,7 @@ Run in an isolated database with synthetic Company A / Company B fixtures and no
 ## 9. Safe implementation sequence
 
 1. Restore a verified schema backup to an isolated development database.
-2. Continue read-only inspection of remaining table policies/grants, notification dependencies, and staff/order API mutation paths; assess the creator trigger's SECURITY DEFINER search_path separately.
+2. Prioritize a reviewed grant-hardening plan for excessive anon/authenticated TRUNCATE and Messenger-table privileges; validate policy behavior in an isolated test database before changing production.
 3. Implement the RPC and idempotency/outbox schema as a reviewed migration draft.
 4. Execute only in the isolated database; run failure-injection and concurrency tests.
 5. Run Supabase security/performance advisors and inspect function ACLs.
@@ -147,7 +147,7 @@ Run in an isolated database with synthetic Company A / Company B fixtures and no
 
 ## 10. Explicit non-actions
 
-- Read-only `SELECT` catalog queries and GitHub source reviews were used to inspect schema, RPC definitions/ACLs, trigger bodies, indexes/constraints, schema CREATE privileges, RLS policies, and route/database interactions; no SQL changes were executed or applied.
+- Read-only `SELECT` catalog queries and GitHub source reviews were used to inspect schema, RPC definitions/ACLs, trigger bodies, indexes/constraints, schema CREATE privileges, all public-table RLS policies/grants, effective TRUNCATE privileges, and route/database interactions; no SQL changes were executed or applied.
 - No production or development Supabase table, function, trigger, grant, policy, or data was changed.
 - No API route was wired to a new RPC.
 - No Messenger notification or Page token behavior was changed.
