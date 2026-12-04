@@ -165,3 +165,77 @@ test("batch photo handler fails closed for duplicate visible order numbers", asy
   assert.equal(res.statusCode, 409);
   assert.deepEqual(res.body.photoOrderIds, undefined);
 });
+
+
+test("single photo handler rejects wrong method without creating a Supabase client", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { query: { orderId: "11" } }), res);
+  assert.equal(res.statusCode, 405);
+  assert.equal(mock.calls.length, 0);
+});
+
+test("single photo handler rejects malformed order ID before querying orders", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { query: { orderId: "11abc" } }), res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
+});
+
+test("single photo handler returns 401 when Supabase Auth rejects the token", async () => {
+  const mock = createSupabaseMock({ authError: new Error("invalid token") });
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { query: { orderId: "11" } }), res);
+  assert.equal(res.statusCode, 401);
+  assert.equal(mock.calls.some(call => call.kind === "from"), false);
+});
+
+test("single photo handler allows an admin to read an owner-scoped order regardless of assignment", async () => {
+  const mock = createSupabaseMock({
+    member: { user_id: "user-1", role: "admin", owner_user_id: "owner-1" },
+    order: { id: 11, messenger_order_number: "MP-11", assigned_to: "different-worker" }
+  });
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { query: { orderId: "11" } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(mock.signed.length, 1);
+});
+
+test("batch photo handler rejects wrong method without creating a Supabase client", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 405);
+  assert.equal(mock.calls.length, 0);
+});
+
+test("batch photo handler rejects malformed or oversized order ID lists before database access", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  for (const orderIds of [[], ["bad"], Array.from({ length: 201 }, (_, i) => i + 1)]) {
+    const res = responseRecorder();
+    await handler(request("POST", { body: { orderIds } }), res);
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(mock.calls.length, 0);
+});
+
+test("batch photo handler permits employee read-all only when the database flag is boolean true", async () => {
+  const mock = createSupabaseMock({
+    member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: true },
+    orders: [{ id: 11, messenger_order_number: "MP-11", assigned_to: "other-worker" }],
+    sessions: [{ order_id: "sess-11", order_number: "MP-11" }],
+    photos: [{ order_id: "sess-11" }]
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.photoOrderIds, [11]);
+});
