@@ -13,6 +13,7 @@ on:
       - "lib/legacy-owner-company-mapping.js"
       - "lib/company-data-graph.js"
       - "lib/legacy-photo-order-mapping.js"
+      - "lib/legacy-messenger-draft-order-link.js"
       - "lib/messenger-tenant-graph.js"
       - "lib/messenger-page-routing.js"
       - "lib/messenger-event-receipt.js"
@@ -30,6 +31,7 @@ on:
       - "tests/legacy-owner-company-mapping.test.js"
       - "tests/company-data-graph.test.js"
       - "tests/legacy-photo-order-mapping.test.js"
+      - "tests/legacy-messenger-draft-order-link.test.js"
       - "tests/messenger-tenant-graph.test.js"
       - "tests/messenger-page-routing.test.js"
       - "tests/messenger-event-receipt.test.js"
@@ -52,4 +54,4 @@ jobs:
         with:
           node-version: 22
       - name: Run multi-company contract tests
-        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js tests/company-data-graph.test.js tests/legacy-photo-order-mapping.test.js tests/messenger-tenant-graph.test.js tests/messenger-page-routing.test.js tests/messenger-event-receipt.test.js tests/messenger-page-connection-contract.test.js tests/meta-webhook-signature.test.js tests/meta-webhook-request.test.js tests/meta-webhook-event-normalizer.test.js tests/webhook-signature-probe.test.js
+        run: node --test tests/company-access.test.js tests/company-isolation.test.js tests/api-authorization-contract.test.js tests/server-company-access.test.js tests/legacy-permission-adapter.test.js tests/legacy-owner-company-mapping.test.js tests/company-data-graph.test.js tests/legacy-photo-order-mapping.test.js tests/legacy-messenger-draft-order-link.test.js tests/messenger-tenant-graph.test.js tests/messenger-page-routing.test.js tests/messenger-event-receipt.test.js tests/messenger-page-connection-contract.test.js tests/meta-webhook-signature.test.js tests/meta-webhook-request.test.js tests/meta-webhook-event-normalizer.test.js tests/webhook-signature-probe.test.js
