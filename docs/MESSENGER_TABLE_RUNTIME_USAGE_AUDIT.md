@@ -44,3 +44,17 @@ A disposable PostgreSQL 17 test now also rehearses revoking only `SELECT`, `INSE
 - The rehearsal intentionally demonstrates that after candidate Phase 2, even an authenticated admin cannot access Messenger tables directly; all access must go through trusted server APIs. This is acceptable only if that is the confirmed architecture.
 
 This is a disposable synthetic test, not a Supabase integration test. No production SQL, grants, RLS policies, tokens, data, or deployment were changed.
+
+
+## Rollback plan for any future Messenger grant change
+
+No production change is approved by this document. If a separately reviewed change is ever made and a real application path fails:
+
+1. Stop further permission changes and record the exact error, timestamp, affected endpoint, and role. Do not expose tokens or customer payloads in logs.
+2. Verify whether the failing request uses the trusted server-side service key or a direct authenticated/anon PostgREST request. Do not broaden grants based on a generic 401/403 without identifying the actual role and table.
+3. For a confirmed break caused only by Phase 2 CRUD revocation, the narrow rollback is to restore the previously observed CRUD grants on `messenger_sessions` and `messenger_order_items` to the affected role only. The live catalog showed no anon/authenticated CRUD grants on `messenger_order_photos`; do not add them speculatively.
+4. Do not restore `TRUNCATE` as part of routine rollback. It is not needed for row-level Messenger runtime and is intentionally excluded.
+5. Re-run the app's affected endpoint tests and the PostgreSQL privilege rehearsal. Record the resulting commit/run and leave unrelated grants, RLS policies, RPC grants, and service_role privileges untouched.
+6. If the failure is in the server API using `service_role`, investigate server key configuration, route authorization, and API behavior instead of restoring client grants.
+
+The synthetic SQL test now checks both the candidate Phase 2 restriction and a narrow CRUD rollback simulation. It explicitly verifies that rollback does not restore TRUNCATE. This is still a focused PostgreSQL rehearsal, not a live Supabase/PostgREST end-to-end test.
