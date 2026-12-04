@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -33,19 +34,19 @@ export default async function handler(req, res) {
       return res.status(403).json({ success: false, error: "Төлбөр хүлээн авах эрх олгогдоогүй байна." });
     }
 
-    const orderId = Number(req.body?.orderId);
+    const normalizedOrderId = normalizePositiveBigintId(req.body?.orderId);
     const amount = Number(req.body?.amount);
     const entryDate = String(req.body?.entryDate || "").trim();
     const description = String(req.body?.description || "").trim().slice(0, 500);
 
-    if (!Number.isSafeInteger(orderId) || orderId <= 0 ||
+    if (!normalizedOrderId ||
         !Number.isFinite(amount) || amount <= 0 || amount > 100000000000 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
       return res.status(400).json({ success: false, error: "Захиалга, төлбөрийн дүн эсвэл огноо буруу байна." });
     }
 
     const { data: result, error: paymentError } = await supabase.rpc("receive_assigned_order_payment", {
-      p_order_id: orderId,
+      p_order_id: normalizedOrderId,
       p_actor_user_id: user.id,
       p_amount: amount,
       p_entry_date: entryDate,
