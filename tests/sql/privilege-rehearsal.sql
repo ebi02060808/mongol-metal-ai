@@ -195,3 +195,38 @@ END $$;
 RESET ROLE;
 
 SELECT 'PASS: candidate server-only Messenger grants rehearsal' AS result;
+
+
+-- Rollback rehearsal for candidate Phase 2 only:
+-- Restore the previously observed row-level CRUD grants on sessions/items.
+-- Photos had no anon/authenticated CRUD grants in the live catalog.
+-- Deliberately do NOT restore TRUNCATE; it remains excluded as a high-risk privilege.
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.messenger_sessions, public.messenger_order_items
+TO anon, authenticated;
+
+DO $$
+DECLARE t text;
+DECLARE p text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['messenger_sessions','messenger_order_items'] LOOP
+    FOREACH p IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE'] LOOP
+      IF NOT has_table_privilege('anon', 'public.' || t, p) THEN
+        RAISE EXCEPTION 'rollback rehearsal did not restore anon % on %', p, t;
+      END IF;
+      IF NOT has_table_privilege('authenticated', 'public.' || t, p) THEN
+        RAISE EXCEPTION 'rollback rehearsal did not restore authenticated % on %', p, t;
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
+DO $$
+BEGIN
+  IF has_table_privilege('anon','public.messenger_sessions','TRUNCATE')
+     OR has_table_privilege('authenticated','public.messenger_sessions','TRUNCATE') THEN
+    RAISE EXCEPTION 'rollback rehearsal must not restore TRUNCATE';
+  END IF;
+END $$;
+
+SELECT 'PASS: candidate Messenger CRUD rollback rehearsal (TRUNCATE remains revoked)' AS result;
