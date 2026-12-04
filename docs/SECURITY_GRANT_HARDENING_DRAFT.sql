@@ -213,3 +213,31 @@ ORDER BY c.relname, r.rolname;
 --     exploit from grants alone; test PostgREST exposure separately.
 --   * No grants, policies, rows, schema, Auth settings or production data
 --     were changed during this follow-up.
+
+
+-- ANON / POSTGREST EXPOSURE REVIEW FOR ORDERS (read-only, 2026-12-04):
+--   * anon and authenticated both have USAGE on public. The anon role is
+--     neither SUPERUSER nor BYPASSRLS; authenticated is also neither.
+--     service_role has BYPASSRLS, as expected for trusted server operations.
+--   * public.orders has RLS enabled and FORCE ROW LEVEL SECURITY disabled.
+--     Its four listed policies all target {authenticated}; there is no
+--     policy targeting anon or PUBLIC. Thus the current anon SELECT and
+--     DELETE table grants do not, by themselves, grant anon visible/deletable
+--     rows through normal RLS-enforced queries.
+--   * anon's TRUNCATE grant is different: PostgreSQL TRUNCATE is not subject
+--     to row-level security. However, the catalog inspection does not prove
+--     that PostgREST exposes a TRUNCATE operation (the standard table REST
+--     interface exposes row operations, not arbitrary SQL commands). Do not
+--     claim an anonymous REST table-wipe exploit from this grant alone.
+--   * The authenticator role is a member of anon/authenticated/service_role
+--     so PostgREST can switch to request roles; this is normal Supabase role
+--     architecture, not an unexpected escalation. No evidence from these
+--     catalog queries shows an anon request can assume service_role.
+--   * Practical conclusion: anon SELECT/DELETE are currently blocked by the
+--     absence of anon RLS policies, but the underlying grants are unnecessary
+--     and should be removed after isolated testing. TRUNCATE remains a
+--     high-priority least-privilege cleanup even though no exposed REST path
+--     to invoke it has been established. A live anonymous HTTP probe with
+--     the publishable/anon key was not performed.
+--   * No HTTP requests, SQL writes, privilege changes, policy changes or
+--     production data changes were made.
