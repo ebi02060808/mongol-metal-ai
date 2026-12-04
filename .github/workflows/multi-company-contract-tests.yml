@@ -97,6 +97,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/privilege-rehearsal.sql
+      - name: Run synthetic company tenant RLS rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/company-rls-rehearsal.sql
       - name: Run Page-scoped event receipt rehearsal
         env:
           PGPASSWORD: postgres
