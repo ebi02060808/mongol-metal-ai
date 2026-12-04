@@ -1,3 +1,5 @@
+import { resolveLegacyPhotoOrderMapping } from "../lib/legacy-photo-order-mapping.js";
+
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -134,9 +136,32 @@ export default async function handler(req, res) {
 
     if (photoError) throw photoError;
 
+    // Fail closed if the legacy order-number association is ambiguous.
+    const mapping = resolveLegacyPhotoOrderMapping({
+      visibleOrders: [order],
+      sessions,
+      photoSessionIds: (photoRows || []).map(photo => photo.order_id)
+    });
+    if (!mapping.ok) {
+      return res.status(409).json({
+        success: false,
+        message: "Зургийн захиалгатай холболт тодорхойгүй байна."
+      });
+    }
+
+    const mappedOrderIds = new Set(mapping.photoOrderIds.map(String));
+    const matchingSessionIds = new Set(
+      sessions
+        .filter(session => String(session.order_number || "").trim() === String(order.messenger_order_number).trim())
+        .map(session => String(session.order_id))
+    );
+    const authorizedPhotoRows = mappedOrderIds.has(String(order.id))
+      ? (photoRows || []).filter(photo => matchingSessionIds.has(String(photo.order_id)))
+      : [];
+
     const photos = [];
 
-    for (const photo of photoRows || []) {
+    for (const photo of authorizedPhotoRows) {
       const { data: signed, error: signedError } = await supabase
         .storage
         .from("messenger-photos")
