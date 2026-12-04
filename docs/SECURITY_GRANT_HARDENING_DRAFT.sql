@@ -161,6 +161,25 @@ ORDER BY c.relname, r.rolname;
 --     no other warning-level security issue was returned by this scan.
 --   No production settings, schema, grants, or data were changed.
 
+-- FINANCE_ENTRIES RLS REVIEW (read-only, 2026-12-04):
+--   * The admin policy is PERMISSIVE FOR ALL commands but only for rows
+--     where user_id=auth.uid() and the caller has role='admin'. Its WITH
+--     CHECK also constrains created_by to NULL or auth.uid().
+--   * The employee policy is PERMISSIVE FOR SELECT only. It requires
+--     entry_type='income', an employee row with can_receive_payments=true,
+--     and a matching order owned by the same user_id and assigned_to the
+--     caller.
+--   * PostgreSQL combines permissive policies with OR. For SELECT, the
+--     admin ALL policy and employee SELECT policy overlap syntactically,
+--     but their role predicates are mutually exclusive when admin_users
+--     has exactly one row per user. Verify that uniqueness before relying
+--     on this assumption. Do not blindly merge or remove either policy:
+--     doing so could expose admin rows to employees or hide assigned-order
+--     income from employees.
+--   * No RLS policy or grant was changed. Next verification: inspect
+--     admin_users uniqueness constraints/indexes and test representative
+--     admin/employee identities in an isolated database.
+
 -- LIMITATION:
 --   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
 --   This proposal removes an unnecessary database privilege; it is not a
