@@ -1,4 +1,7 @@
-import { resolveAuthorizedLegacyPhotoStatuses } from "../lib/legacy-photo-api-policy.js";
+import {
+  resolveAuthorizedLegacyPhotoStatuses,
+  resolveLegacyPhotoMemberAccess
+} from "../lib/legacy-photo-api-policy.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -37,11 +40,15 @@ export default async function handler(req, res) {
       .in("role", ["admin", "employee"])
       .maybeSingle();
 
-    if (memberError || !member) {
+    const memberAccess = memberError ? null : resolveLegacyPhotoMemberAccess({
+      userId,
+      member
+    });
+    if (!memberAccess?.ok) {
       return res.status(403).json({ success: false, message: "Ажилтны эсвэл админы эрх шаардлагатай." });
     }
 
-    const ownerUserId = member.owner_user_id || userId;
+    const ownerUserId = memberAccess.ownerUserId;
     const uniqueIds = [...new Set(orderIds.map(id => Number(id)))];
     const { data: orders, error: ordersError } = await supabase
       .from("orders")
@@ -52,8 +59,8 @@ export default async function handler(req, res) {
     if (ordersError) throw ordersError;
 
     const visibleOrders = (orders || []).filter(order =>
-      member.role === "admin" ||
-      member.can_view_all_orders === true ||
+      memberAccess.role === "admin" ||
+      memberAccess.canViewAllOrders === true ||
       order.assigned_to === userId
     );
     const orderNumbers = [...new Set(
