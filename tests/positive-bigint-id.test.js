@@ -18,4 +18,5 @@ test("does not coerce missing or object values into IDs", () => {
   assert.equal(normalizePositiveBigintId(null), null);
   assert.equal(normalizePositiveBigintId(undefined), null);
   assert.equal(normalizePositiveBigintId({ id: 7 }), null);
+  assert.equal(normalizePositiveBigintId(Number.MAX_SAFE_INTEGER + 1), null);
 });
