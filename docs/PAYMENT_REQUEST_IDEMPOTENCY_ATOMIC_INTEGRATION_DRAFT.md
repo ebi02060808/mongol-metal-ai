@@ -71,7 +71,13 @@ The live `receive_assigned_order_payment(bigint, uuid, numeric, date, text)` cur
 - performs the financial entry, balance and history writes in one function transaction;
 - calls `mark_order_unpaid_balance_paid` when a completed order's final balance is paid.
 
-The integration should introduce a versioned/idempotent RPC signature that accepts `p_request_id uuid` and the decimal amount contract. Before rollout, inventory every caller of both payment RPCs. No payment write path may bypass the receipt claim. In particular, confirm whether `mark_order_unpaid_balance_paid` has any direct callers; if it does, route those through the same idempotency boundary or make it an internal-only implementation detail with carefully reviewed grants.
+**Source-wide call-site inspection found two API entry points:**
+- `api/receive-order-payment.js` calls `receive_assigned_order_payment` for employee installment/advance payments.
+- `api/update-order-status.js` calls `mark_order_unpaid_balance_paid` when an admin marks the completed order's entire remaining balance as paid.
+
+Therefore both user actions need a stable request UUID. The first action fingerprints the normalized amount, order, date and description. The completed-balance action fingerprints its operation type, owner, actor, order and entry date; the actual remaining amount is calculated under the order lock and saved in the original response. Retrying that action must replay the original amount and result even if the order has since changed.
+
+The integration should introduce a versioned/idempotent RPC boundary for both entry points, accepting `p_request_id uuid`. No payment write path may bypass the receipt claim. Prefer a single idempotent server entry point with an explicit operation kind, or two idempotent entry points sharing the same receipt-claim primitive and transaction rules. Avoid leaving the old direct RPC path callable by a server endpoint after the new flow ships.
 
 Avoid duplicating the payment rules in two RPCs. Prefer a single idempotent public-to-server entry point that owns the receipt lifecycle and invokes private/internal logic for the existing payment cases. Preserve actor validation and order assignment checks inside the database, not only in the API.
 
@@ -82,9 +88,10 @@ Do not silently change the existing RPC signature in place without reviewing all
 - The payment UI generates a UUID once when the user confirms a payment.
 - Persist the UUID with the pending submission until a definitive response is received. Network timeout, app refresh, or retry must reuse it.
 - A deliberate new payment action gets a fresh UUID.
-- API requires `requestId` as a UUID and validates amount as a decimal string with at most two fractional digits.
-- API passes the UUID and exact decimal string to the idempotent RPC.
-- API returns the original result and an explicit replay flag. A same-key/different-payload conflict is a safe 409 response; unknown database errors remain generic to the client and detailed only in redacted server logs.
+- Both `api/receive-order-payment.js` and the `markUnpaidBalancePaid` path in `api/update-order-status.js` require a `requestId` UUID generated once per deliberate action.
+- The installment API validates amount as a decimal string with at most two fractional digits and passes the exact decimal string to the idempotent RPC.
+- The completed-balance action passes the same stable request ID plus its order/date context; the RPC determines the exact balance under lock.
+- Both APIs return the original result and an explicit replay flag. A same-key/different-payload conflict is a safe 409 response; unknown database errors remain generic to the client and detailed only in redacted server logs.
 - The UI should show "Өмнө нь бүртгэгдсэн" for a replay, not imply that a second payment was collected.
 
 A server-generated request UUID on every HTTP attempt is not sufficient: it changes on retry and defeats idempotency.
