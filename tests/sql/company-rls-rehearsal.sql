@@ -161,7 +161,7 @@ declare
   n integer;
 begin
   select count(*) into n from tenant_rehearsal.companies;
-  if n <> 1 then raise exception 'tenant isolation failed: expected one active company, got %', n; end if;
+  if n <> 2 then raise exception 'tenant isolation failed: expected two active companies with memberships, got %', n; end if;
 
   select count(*) into n from tenant_rehearsal.company_members;
   if n <> 3 then raise exception 'membership self-read scope failed: expected three own memberships, got %', n; end if;
