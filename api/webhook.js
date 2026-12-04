@@ -643,7 +643,11 @@ export default async function handler(req, res) {
         }
 
         if (pdfMatch) {
-          const requestedOrderId = Number(pdfMatch[1]);
+          const requestedOrderId = normalizePositiveBigintId(pdfMatch[1]);
+          if (!requestedOrderId) {
+            await sendMessage(event.sender.id, "Уучлаарай, захиалгын дугаар буруу байна.");
+            continue;
+          }
           const { data: quoteOrder, error: quoteOrderError } = await supabase
             .from("orders")
             .select("id, quote_pdf_path, messenger_order_number")
