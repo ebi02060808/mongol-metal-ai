@@ -124,7 +124,7 @@ The earlier source-only findings below have been superseded by the containment c
 - Both routes expose dependency-injected handler factories for mocked HTTP-handler tests; default exports dynamically load the Supabase client.
 - Shared helper and handler tests cover owner scope, authenticated member identity, admin access, employee assignment, strict boolean read-all, ambiguous mapping, unknown/malformed photo rows, and signing failure behavior.
 - The full CI workflow now runs every `tests/*.test.js` file and checks syntax for all `api/*.js` and `lib/*.js` files.
-- Latest full CI run `47325592643`: 224 tests passed, 0 failed. This is synthetic Node/mocked-handler evidence, not live Supabase integration.
+- Latest full CI run `47325723282`: 231 tests passed, 0 failed. This is synthetic Node/mocked-handler evidence, not live Supabase integration.
 
 ### Remaining limitations
 - Both routes still discover historical Messenger sessions using human-readable order numbers. The resolver prevents known ambiguous mappings from being returned, but it does not create a durable Page/company/draft/order relationship.
