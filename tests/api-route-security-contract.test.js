@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const paymentRoute = await readFile(new URL("../api/receive-order-payment.js", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../api/update-order-status.js", import.meta.url), "utf8");
+const webhookRoute = await readFile(new URL("../api/webhook.js", import.meta.url), "utf8");
 
 test("payment route authenticates before reading employee permissions", () => {
   const authAt = paymentRoute.indexOf("supabase.auth.getUser(accessToken)");
@@ -43,4 +44,21 @@ test("status route calls balance RPC with server-authenticated actor and owner I
   assert.match(statusRoute, /mark_order_unpaid_balance_paid/);
   assert.match(statusRoute, /p_owner_user_id:\s*ownerUserId/);
   assert.match(statusRoute, /p_actor_user_id:\s*user\.id/);
+});
+
+
+test("Meta webhook verifies the raw request before reading the verified payload", () => {
+  const handlerAt = webhookRoute.indexOf("export default async function handler");
+  const verifyAt = webhookRoute.indexOf("verifyAndParseMetaWebhookRequest(req", handlerAt);
+  const payloadAt = webhookRoute.indexOf("const body = verifiedRequest.payload", handlerAt);
+  assert.ok(handlerAt >= 0 && verifyAt > handlerAt && payloadAt > verifyAt);
+});
+
+test("Meta webhook does not log customer identifiers, message text, filenames, or Storage paths", () => {
+  assert.doesNotMatch(
+    webhookRoute,
+    /console\\.(?:log|info|warn)\\([\\s\\S]{0,180}\\b(?:senderId|messageText|fileName|pdfPath)\\b/
+  );
+  assert.doesNotMatch(webhookRoute, /console\\.log\\(["']Message:/);
+  assert.doesNotMatch(webhookRoute, /console\\.log\\(["']Customer:/);
 });
