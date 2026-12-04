@@ -45,6 +45,8 @@ Use a dedicated `messenger_order_draft_orders` relation table to connect a confi
 
 This relation is intentionally blocked until `orders.company_id` and a unique `(id, company_id)` key exist and are verified. Do not add a plain FK to the current production `orders` table.
 
+The pure reconciliation helper also requires `draft_status = 'confirmed'` before returning a candidate link. This is application-level defensive logic only. The composite foreign keys and unique constraints in the SQL draft do **not** enforce the draft lifecycle state. Before implementation, draft-to-order linking must be performed only through a reviewed server-side transaction/RPC (or equivalent database trigger) that locks the draft, verifies its company/Page/conversation context and confirmed state, checks the order is the intended confirmed business record, inserts the one-to-one relation, and updates the draft atomically. Direct client writes to the relation table must remain denied.
+
 ## 3. Lifecycle
 
 1. Incoming event resolves exactly one active Page connection.
