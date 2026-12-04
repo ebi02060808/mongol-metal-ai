@@ -76,3 +76,13 @@ test("denies unsupported actions and missing Page connection", () => {
     pageConnection: null, action: "read_conversation"
   }).reason, "page_connection_missing");
 });
+
+test("does not treat legacy underscore aliases as canonical Messenger capabilities", () => {
+  const legacyAliasOnly = membership({
+    capabilities: { messenger_read: true }
+  });
+  assert.equal(authorizeMessengerCompanyAction({
+    userId: "user-a", memberships: [legacyAliasOnly], companyId: "company-a",
+    pageConnection: page(), action: "read_conversation"
+  }).reason, "capability_forbidden");
+});
