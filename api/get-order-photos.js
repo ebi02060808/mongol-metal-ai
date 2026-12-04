@@ -60,7 +60,7 @@ export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabas
     const ownerUserId = memberAccess.ownerUserId;
     const orderId = req.query.orderId;
 
-    if (!orderId || !/^\d+$/.test(String(orderId))) {
+    if (!orderId || !/^\d+$/.test(String(orderId)) || BigInt(String(orderId)) <= 0n) {
       return res.status(400).json({
         success: false,
         message: "Захиалгын ID буруу байна."
