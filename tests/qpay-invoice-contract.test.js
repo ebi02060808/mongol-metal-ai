@@ -144,3 +144,25 @@ test("unsupported actions and invalid state transitions are rejected", () => {
   assert.equal(transitionQPayInvoiceIntent(makeIntent(), "callback_received").reason, "invalid_callback_transition");
   assert.equal(transitionQPayInvoiceIntent(makeIntent(), "unknown").reason, "unsupported_action");
 });
+
+test("expired invoice cannot be marked paid and can only expire while pending", () => {
+  const pending = pendingIntent();
+  const expired = transitionQPayInvoiceIntent(pending, "expire");
+  assert.equal(expired.ok, true);
+  assert.equal(expired.intent.status, "expired");
+  assert.equal(transitionQPayInvoiceIntent(expired.intent, "payment_verified", {
+    verifiedPayment
+  }).reason, "invalid_payment_transition");
+});
+
+test("callback receipt handling does not trust callback amount or status fields", () => {
+  const pending = pendingIntent();
+  const callback = transitionQPayInvoiceIntent(pending, "callback_received", {
+    amountMnt: 1,
+    status: "PAID",
+    paymentId: "forged"
+  });
+  assert.equal(callback.ok, true);
+  assert.equal(callback.intent.status, "pending");
+  assert.equal(callback.intent.verifiedPaymentId, undefined);
+});
