@@ -48,6 +48,7 @@ on:
       - "tests/meta-webhook-event-normalizer.test.js"
       - "tests/webhook-signature-probe.test.js"
       - "tests/*.test.js"
+      - "tests/sql/*.sql"
       - "tests/sql/**/*.sql"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
