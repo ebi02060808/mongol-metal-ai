@@ -1,3 +1,5 @@
+import { resolveLegacyPhotoOrderMapping } from "../lib/legacy-photo-order-mapping.js";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ success: false, message: "POST method required" });
@@ -54,15 +56,11 @@ export default async function handler(req, res) {
       member.can_view_all_orders === true ||
       order.assigned_to === userId
     );
-    const orderIdsByNumber = new Map();
-    for (const order of visibleOrders) {
-      const orderNumber = String(order.messenger_order_number || "").trim();
-      if (!orderNumber) continue;
-      if (!orderIdsByNumber.has(orderNumber)) orderIdsByNumber.set(orderNumber, []);
-      orderIdsByNumber.get(orderNumber).push(order.id);
-    }
-
-    const orderNumbers = [...orderIdsByNumber.keys()];
+    const orderNumbers = [...new Set(
+      visibleOrders
+        .map(order => String(order.messenger_order_number || "").trim())
+        .filter(Boolean)
+    )];
     if (orderNumbers.length === 0) {
       return res.status(200).json({ success: true, photoOrderIds: [] });
     }
@@ -91,17 +89,21 @@ export default async function handler(req, res) {
       .in("order_id", sessionIds);
     if (photosError) throw photosError;
 
-    const photoOrderIds = new Set();
-    for (const photo of photos || []) {
-      const orderNumber = sessionToOrderNumber.get(String(photo.order_id));
-      for (const orderId of orderIdsByNumber.get(orderNumber) || []) {
-        photoOrderIds.add(orderId);
-      }
+    const mapping = resolveLegacyPhotoOrderMapping({
+      visibleOrders,
+      sessions: sessions || [],
+      photoSessionIds: (photos || []).map(photo => photo.order_id)
+    });
+    if (!mapping.ok) {
+      return res.status(409).json({
+        success: false,
+        message: "Зургийн захиалгатай холболт тодорхойгүй байна."
+      });
     }
 
     return res.status(200).json({
       success: true,
-      photoOrderIds: [...photoOrderIds]
+      photoOrderIds: mapping.photoOrderIds
     });
   } catch (error) {
     console.error("get-order-photo-statuses error:", error);
