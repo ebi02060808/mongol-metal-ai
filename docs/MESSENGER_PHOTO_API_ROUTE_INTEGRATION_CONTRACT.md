@@ -1,0 +1,116 @@
+# Messenger Photo API — Route Integration Contract
+
+Date: 2026-12-04
+Branch: `messenger-webhook-event-contracts`
+Status: DESIGN / TEST CONTRACT ONLY. No API route or production behavior changed.
+
+## 1. Scope
+
+This contract covers:
+- `GET /api/get-order-photos?orderId=<orders.id>`
+- `POST /api/get-order-photo-statuses` with `orderIds`
+
+The current handlers are legacy single-company endpoints. They authenticate with Supabase Auth, resolve `admin_users.owner_user_id || auth user id`, scope orders by legacy `orders.user_id`, and apply employee assignment/read-all checks. These gates must remain in place during any short-term legacy containment patch.
+
+This contract does not certify company isolation. The production schema has no verified company/Page relationship for these rows.
+
+## 2. Immediate legacy containment option (not yet implemented)
+
+The existing pure helper `resolveLegacyPhotoOrderMapping` can prevent ambiguous order-number associations while retaining the legacy data model. If separately approved for a code-only branch patch:
+
+### Single-order photo route
+1. Authenticate caller and resolve legacy admin/member as today.
+2. Fetch exactly one order scoped by both primary key and `user_id = ownerUserId`.
+3. Enforce employee assignment/read-all rule before touching photo metadata.
+4. If the order has no Messenger order number, return an empty photo list.
+5. Fetch sessions by that order number.
+6. Fetch photo metadata for those session UUIDs.
+7. Call the pure resolver with only the already-authorized order, fetched sessions, and photo session UUIDs present in photo rows.
+8. If the resolver returns an ambiguity/error, do not sign any URL; return a generic safe error and log only a non-sensitive reason code.
+9. Sign only photo rows whose session UUID is mapped to the requested order. Never sign a path from request input.
+10. Preserve the existing private bucket and short URL expiry. Do not return storage object paths.
+
+### Batch photo-status route
+1. Authenticate and resolve the legacy member as today.
+2. Fetch requested orders scoped by owner; apply assignment/read-all policy per order.
+3. Build a list of only authorized visible orders.
+4. Fetch sessions for the visible order numbers.
+5. Fetch only photo `order_id` values for those sessions.
+6. Call the pure resolver with visible orders, fetched sessions, and photo session UUIDs.
+7. If the resolver rejects duplicate visible order numbers or ambiguous session matches, return a generic conflict/error rather than marking multiple orders as photo-bearing.
+8. Return only mapped visible order IDs.
+
+### Limitations
+- This is a defensive containment measure, not a durable fix. It still uses human-readable order number to locate a legacy session.
+- A missing historical session means old photos remain undiscoverable by this route; do not guess a replacement mapping.
+- It does not prove Page ownership, company ownership, Storage namespace ownership, or database RLS.
+- It must not be described as multi-company support.
+
+## 3. Future v2 query contract
+
+Once tenant schema and isolated database tests are approved, the v2 routes must use the stable draft relation:
+
+`authenticated member -> active company membership -> capability -> employee order visibility -> company order -> messenger_order_draft_orders -> messenger_order_drafts -> draft photos`
+
+Every relation must constrain `company_id`. The draft must belong to the same Page connection and conversation. The relation table must enforce one-to-one draft/order association and composite foreign keys.
+
+### Single-order photo route
+- Resolve the order by `id` and `company_id`.
+- Enforce `orders.read` and `messenger_photos.read` (or the final approved capability names).
+- Enforce employee assignment/read-all policy before photo lookup.
+- Resolve exactly one relation row by `order_id, company_id`.
+- Resolve photos by `draft_id, company_id`.
+- Fetch bucket/path from the authorized photo row only.
+- Verify the expected private bucket and object namespace policy before signing.
+- Sign only after all authorization checks; return photo ID, signed URL, and timestamp.
+- No fallback to legacy order-number lookup after v2 selection.
+
+### Batch status route
+- Reject malformed IDs, empty arrays, duplicate IDs if the API contract chooses strict input, and requests above the documented cap.
+- Resolve all requested orders within one selected active company.
+- Apply visibility policy to each order before resolving photos.
+- Use direct relation existence / photo-row existence, grouped by order ID.
+- Return only requested, authorized, photo-bearing order IDs.
+- Do not join by sender ID, Page display name, human-readable order number, or mutable current session UUID.
+
+## 4. Error and information-disclosure policy
+
+- Unauthenticated: 401.
+- Authenticated but insufficient role/capability/assignment: 403 (or generic 404 if resource-existence concealment is the chosen consistent policy).
+- Invalid request shape: 400.
+- Ambiguous legacy mapping: fail closed; never issue signed URLs or fan out photo status.
+- Database/Storage internal failure: generic 500 response; logs contain route, correlation ID, and safe error code only.
+- Never log bearer tokens, Page tokens, message bodies, signed URLs, or raw customer attachments.
+
+## 5. Test matrix
+
+| Case | Single photo API | Batch status API |
+|---|---|---|
+| Owner/admin reads own order | Only directly mapped photos | Only requested visible order ID |
+| Employee assigned to order | Allowed | Allowed for that order |
+| Employee unassigned, no read-all | 403 / concealed 404 | Excluded or whole request rejected per API contract |
+| Employee read-all enabled | Allowed | Allowed for visible company orders |
+| Order belongs to another legacy owner | 404 | Not returned |
+| Duplicate visible order numbers | Not applicable if one order | Fail closed; no fan-out |
+| Two sessions match one order number | No URLs signed | No status fan-out |
+| Photo row has unknown session UUID | Ignored | Ignored |
+| Order has no Messenger order number | Empty list | No status |
+| Expired/revoked membership (v2) | Denied before Storage signing | Denied before photo lookup |
+| Inactive Page connection (v2) | Denied | Denied |
+| Same sender on two Pages (v2) | Isolated by Page connection | Isolated by Page connection |
+| Same order number in two companies (v2) | Isolated by company FK | Isolated by company FK |
+| Client submits Storage path (v2) | Ignored | Not accepted |
+
+## 6. Acceptance gates
+
+Before any route code is changed:
+1. Decide whether to apply the legacy containment patch on the current branch.
+2. Add route-level mock tests for auth, owner scope, assignment, duplicate session, unknown photo session, and signed URL call ordering.
+3. Keep v2 implementation disabled until tenant schema exists in an isolated database.
+4. Prove PostgreSQL constraints, RLS, Storage policy, and transaction behavior in disposable test infrastructure.
+5. Compare existing Mongol Metal behavior and ensure no legitimate photo is hidden without a review path.
+6. Obtain explicit production migration approval before deployment.
+
+## 7. Non-actions
+
+No route code, API contract, production data, Supabase schema, Storage policy/object, Meta setting/token, or deployment was changed while writing this document.
