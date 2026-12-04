@@ -1,4 +1,6 @@
--- Synthetic QPay schema rehearsal. TEMP tables only; transaction always rolled back.
+-- Synthetic QPay storage rehearsal. TEMP tables only; transaction always rolled back.
+-- Models the required guarded transition: finance and balance change only when
+-- a pending invoice is atomically claimed for the first time.
 begin;
 
 create temporary table qpay_intents_test (
@@ -38,11 +40,10 @@ create temporary table order_balance_test (
 
 insert into order_balance_test values ('order-27', 0);
 
--- First invoice intent accepted.
 insert into qpay_intents_test
 values ('intent-1','owner-1','actor-1','request-1','order-27',250000,'pending','invoice-1',null);
 
--- Exact duplicate callback is ignored by unique key.
+-- A callback is only a receipt. It cannot mark an invoice paid.
 insert into qpay_receipts_test values ('receipt-1','intent-1','event-1','received');
 insert into qpay_receipts_test values ('receipt-duplicate','intent-1','event-1','received')
 on conflict (intent_id, provider_event_key) do nothing;
@@ -52,20 +53,42 @@ begin
   if (select count(*) from qpay_receipts_test) <> 1 then
     raise exception 'duplicate callback receipt was inserted';
   end if;
+  if (select status from qpay_intents_test where id='intent-1') <> 'pending' then
+    raise exception 'callback alone changed invoice status';
+  end if;
 end $$;
 
--- Provider payment is verified and recorded once.
-update qpay_intents_test
-set status='paid', verified_payment_id='payment-1'
-where id='intent-1' and status='pending' and amount_mnt=250000;
+-- First trusted verification claims the pending invoice exactly once.
+do $$
+declare
+  changed_rows integer;
+begin
+  update qpay_intents_test
+  set status='paid', verified_payment_id='payment-1'
+  where id='intent-1' and status='pending' and amount_mnt=250000;
+  get diagnostics changed_rows = row_count;
 
-insert into finance_test values ('finance-1','intent-1','order-27',250000)
-on conflict (intent_id) do nothing;
-update order_balance_test set paid_mnt=paid_mnt+250000 where order_id='order-27';
+  if changed_rows = 1 then
+    insert into finance_test values ('finance-1','intent-1','order-27',250000);
+    update order_balance_test set paid_mnt=paid_mnt+250000 where order_id='order-27';
+  end if;
+end $$;
 
--- Replay must not write finance or increase the balance again.
-insert into finance_test values ('finance-replay','intent-1','order-27',250000)
-on conflict (intent_id) do nothing;
+-- Replayed verification cannot claim the already-paid invoice or write again.
+do $$
+declare
+  changed_rows integer;
+begin
+  update qpay_intents_test
+  set status='paid', verified_payment_id='payment-1'
+  where id='intent-1' and status='pending' and amount_mnt=250000;
+  get diagnostics changed_rows = row_count;
+
+  if changed_rows = 1 then
+    insert into finance_test values ('finance-replay','intent-1','order-27',250000);
+    update order_balance_test set paid_mnt=paid_mnt+250000 where order_id='order-27';
+  end if;
+end $$;
 
 do $$
 begin
@@ -77,7 +100,7 @@ begin
   end if;
 end $$;
 
--- Same idempotency key with changed amount must be rejected by the unique-key owner.
+-- Same actor/request ID with changed amount must conflict.
 do $$
 begin
   begin
@@ -89,17 +112,34 @@ begin
   end;
 end $$;
 
--- Same request ID from another actor is separately scoped; this does not authorize payment.
+-- A different actor is a separate scoped request, not a replay of actor-1.
 insert into qpay_intents_test
 values ('intent-other-actor','owner-1','actor-2','request-1','order-27',250000,'creating',null,null);
 
--- Wrong amount cannot transition pending invoice to paid.
+-- Reusing a provider payment ID for another invoice is rejected.
 insert into qpay_intents_test
-values ('intent-2','owner-1','actor-1','request-2','order-27',500000,'pending','invoice-2',null);
+values ('intent-2','owner-1','actor-1','request-2','order-27',250000,'pending','invoice-2',null);
 
+do $$
+begin
+  begin
+    update qpay_intents_test
+    set status='paid', verified_payment_id='payment-1'
+    where id='intent-2' and status='pending';
+    raise exception 'provider payment ID was reused';
+  exception when unique_violation then
+    null;
+  end;
+
+  if (select status from qpay_intents_test where id='intent-2') <> 'pending' then
+    raise exception 'duplicate provider payment ID changed invoice state';
+  end if;
+end $$;
+
+-- Wrong amount cannot claim a pending invoice.
 update qpay_intents_test
 set status='paid', verified_payment_id='payment-wrong'
-where id='intent-2' and status='pending' and amount_mnt=250000;
+where id='intent-2' and status='pending' and amount_mnt=300000;
 
 do $$
 begin
