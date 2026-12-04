@@ -100,3 +100,5 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/messenger-event-receipt-rehearsal.sql
+
+# Outbox SQL rehearsal is included through the tests/sql/**/*.sql path filter.
