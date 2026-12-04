@@ -113,6 +113,20 @@ ORDER BY c.relname, r.rolname;
 --   9. Only after explicit approval, prepare a separately reviewed production
 --      migration with a maintenance/rollback plan.
 --
+
+-- REHEARSAL ENVIRONMENT STATUS (2026-12-04):
+--   The repository branch currently has no checked-in Supabase local config
+--   or canonical database migration set from which the live project can be
+--   faithfully recreated. Therefore an isolated PostgreSQL rehearsal has
+--   NOT been run. A synthetic role/table-only test would validate basic SQL
+--   syntax and ACL behavior, but would not validate the real Supabase RLS,
+--   PostgREST exposure, application workflows or Messenger routes.
+--   Do not treat such a synthetic test as production-equivalent.
+--   No new Supabase project/branch has been created; no paid resource is
+--   authorized. Before a meaningful rehearsal, create/recover a complete
+--   schema-and-policy baseline in a disposable local/test database and run
+--   the application/API tests against that environment.
+
 -- LIMITATION:
 --   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
 --   This proposal removes an unnecessary database privilege; it is not a
