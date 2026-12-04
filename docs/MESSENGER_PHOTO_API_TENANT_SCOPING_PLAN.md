@@ -122,3 +122,25 @@ A source review of both route files on this branch confirms the following concre
 - The pure resolver and its Node tests are defensive contract coverage only. They are not imported by either production API route and do not fix the live behavior.
 
 This section records source-level findings only. No route, schema, record, Storage object, or deployment was changed.
+
+## 10. Webhook photo and order data-lineage findings
+
+A source review of `api/webhook.js` confirms the legacy UUID's origin and the missing order relationship:
+
+1. When a sender first receives a session, the webhook inserts `messenger_sessions.order_id = randomUUID()`. The session row is selected and updated by `sender_id`; the live code treats `sender_id` as the session lookup key.
+2. `saveMessengerPhoto(senderId, orderId, attachment)` stores the object under a path beginning with the supplied UUID: `<orderId>/<timestamp>-<randomUUID>.<ext>`.
+3. The webhook inserts each photo row with `messenger_order_photos.order_id = session.order_id`, plus `sender_id` and `file_path`. Thus this UUID is the Messenger session/order-workflow UUID, not the bigint primary key of `public.orders`.
+4. `messenger_order_items.order_id` is also populated with this same UUID. Item rows are retrieved by that UUID during the Messenger workflow.
+5. When the customer starts another order, the existing `messenger_sessions` row is updated with a new `order_id = randomUUID()` and a new human-readable order number. The old photo and item rows are not deleted by this reset path. The old UUID is not retained as a separate session-history row in the code reviewed.
+6. On confirmation, the webhook creates a row in `orders` with its own generated bigint ID and saves `messenger_order_number` and `messenger_sender_id`, but it does not save the session UUID or a direct foreign key to the photo/item UUID. The later association is therefore indirect and currently depends on the human-readable order number and the current sender/session context.
+
+### Consequences
+
+- The UUID-to-bigint mismatch is explained at the code level: the UUID represents the Messenger workflow/session order key, not `orders.id`. A direct cast or foreign key from photo `order_id` to `orders.id` would be incorrect.
+- The current route's order-number join is not a durable relational key. A robust migration needs to preserve a stable historical conversation/session-order record and explicitly link the confirmed `orders.id` to that record (or introduce a dedicated Messenger order draft entity that becomes the confirmed order).
+- Resetting a sender's current session to a new UUID can leave historical photo/item rows whose UUID is no longer represented by the current `messenger_sessions` row. Those records may be orphaned from the route's current lookup path even though their Storage objects and photo rows remain.
+- Since `messenger_sessions` is looked up and updated by `sender_id` alone in this webhook, two Facebook Pages sharing a sender ID cannot be isolated by this legacy implementation. The current global `PAGE_ACCESS_TOKEN` and lack of Page-specific routing are additional multi-tenant blockers.
+
+### Evidence boundary
+
+These findings are based on source code only. The Supabase read-only table query still fails authentication, so actual column constraints, row counts, existing orphaned UUIDs, and Storage object inventory have not been verified against production data. Do not run cleanup or data migration based on these source findings alone.
