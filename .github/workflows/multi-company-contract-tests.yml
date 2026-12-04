@@ -50,6 +50,7 @@ on:
       - "tests/*.test.js"
       - "tests/sql/*.sql"
       - "tests/sql/**/*.sql"
+      - "tests/sql/*.sh"
       - ".github/workflows/multi-company-contract-tests.yml"
   workflow_dispatch:
 
@@ -121,6 +122,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/qpay-storage-rehearsal.sql
+      - name: Run concurrent QPay callback and payment rehearsal
+        env:
+          PGPASSWORD: postgres
+          PGUSER: postgres
+          PGDATABASE: privilege_rehearsal
+        run: bash tests/sql/qpay-concurrency-rehearsal.sh
 
 # Outbox SQL rehearsal is included through the tests/sql/**/*.sql path filter.
 # The outbox SQL rehearsal covers expired-lease recovery and stale-token fencing.
