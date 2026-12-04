@@ -62,9 +62,11 @@ jobs:
         with:
           node-version: 22
       - name: Install runtime dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+        run: npm install --ignore-scripts --no-fund
       - name: Verify installed dependency tree
         run: npm ls --depth=0
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
       - name: Check API and library JavaScript syntax
         run: for file in api/*.js lib/*.js; do node --check "$file"; done
       - name: Run all Node contract and security tests
