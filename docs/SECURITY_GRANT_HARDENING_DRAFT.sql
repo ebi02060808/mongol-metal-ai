@@ -184,3 +184,32 @@ ORDER BY c.relname, r.rolname;
 --   The live catalog grants do not alone prove an unauthenticated HTTP exploit.
 --   This proposal removes an unnecessary database privilege; it is not a
 --   claim that an active attack or successful data deletion has occurred.
+
+
+-- ADMIN_USERS UNIQUENESS + FINANCE/ORDERS ACCESS FOLLOW-UP (read-only, 2026-12-04):
+--   * public.admin_users has PRIMARY KEY (user_id), plus foreign keys from
+--     user_id and owner_user_id to auth.users(id) ON DELETE CASCADE.
+--     The role CHECK permits only 'admin' or 'employee'. The primary key
+--     guarantees one admin_users row per user_id, so the admin and employee
+--     role predicates in the two finance_entries SELECT policies are
+--     mutually exclusive for a given authenticated user.
+--   * finance_entries grants SELECT/INSERT/UPDATE/DELETE to authenticated;
+--     RLS remains the row-level boundary. No anon table privilege was found
+--     for finance_entries. service_role has the server-side table privileges.
+--   * orders has SELECT granted to anon and authenticated, but the relevant
+--     row policies shown in pg_policies are scoped to authenticated. The
+--     authenticated SELECT policy limits rows to the user's company and
+--     permits admin, can_view_all_orders, or assigned_to=auth.uid().
+--   * The employee finance_entries policy's EXISTS lookup into orders
+--     correlates order id, finance user_id and assigned_to=auth.uid().
+--     The employee's assigned-order case is compatible with the orders
+--     SELECT policy. This is a catalog/policy review, not an end-to-end
+--     authenticated PostgREST test; validate using representative identities
+--     in an isolated database before changing either policy.
+--   * anon has DELETE, SELECT and TRUNCATE grants on orders in the live ACL.
+--     RLS policies shown for orders apply to authenticated, not anon; the
+--     TRUNCATE grant remains the higher-priority hardening concern because
+--     TRUNCATE bypasses row-level policies. Do not infer a confirmed HTTP
+--     exploit from grants alone; test PostgREST exposure separately.
+--   * No grants, policies, rows, schema, Auth settings or production data
+--     were changed during this follow-up.
