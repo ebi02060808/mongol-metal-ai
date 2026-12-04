@@ -35,6 +35,7 @@ on:
       - "tests/company-data-graph.test.js"
       - "tests/legacy-photo-order-mapping.test.js"
       - "tests/legacy-photo-api-policy.test.js"
+      - "tests/messenger-photo-api-handlers.test.js"
       - "tests/legacy-messenger-draft-order-link.test.js"
       - "tests/messenger-tenant-graph.test.js"
       - "tests/messenger-page-routing.test.js"
