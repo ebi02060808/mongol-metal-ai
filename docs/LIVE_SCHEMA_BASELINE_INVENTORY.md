@@ -74,3 +74,27 @@ A synthetic PostgreSQL test can validate PostgreSQL mechanics and the proposed A
 ## Next safe step
 
 Continue read-only extraction in small catalog queries, review each piece, then build a disposable PostgreSQL rehearsal using synthetic identities and records. Do not create a paid Supabase branch/project, run the grant draft against production, or deploy anything without explicit approval.
+
+
+## Follow-up: exact live RLS policy and table-grant snapshot
+
+A second read-only catalog query on 2026-12-04 confirmed the following policy structure:
+
+- `admin_monitor_reads`: service_role-only ALL policy.
+- `admin_users`: authenticated users can SELECT only their own membership row.
+- `company_settings`: authenticated admin-only INSERT, SELECT and UPDATE scoped to their own `user_id`.
+- `finance_entries`: admin ALL policy scoped to own company rows, plus a separate employee SELECT policy limited to income entries for orders assigned to that employee when payment permission is enabled.
+- `messenger_order_items`, `messenger_order_photos`, `messenger_sessions`: authenticated admin-only ALL policies. No anon or PUBLIC policies were found.
+- `order_history`: authenticated SELECT policy scoped through owner membership and order assignment/view permissions.
+- `orders`: authenticated SELECT for permitted company orders, INSERT for members with create permission or admins, UPDATE and DELETE for admins scoped to owner company. No anon or PUBLIC policy was found.
+
+### Least-privilege implications
+
+- The table grants remain broader than the RLS policy surface in several places. In particular, anon has table privileges on `orders`, `messenger_order_items` and `messenger_sessions`, although no anon policies were found for those tables.
+- Authenticated has TRUNCATE on multiple tables; TRUNCATE is not filtered by row-level security. The existing draft proposes revoking TRUNCATE from anon and authenticated, but this must be rehearsed first.
+- Authenticated Messenger CRUD is constrained by admin-only RLS policies, but whether the grants can be narrowed without affecting any direct client usage must be confirmed by runtime tests. Existing server routes use service-side access; keep service_role privileges intact.
+- Do not remove `admin_users` authenticated SELECT, `orders` authenticated CRUD, or finance grants without a specific replacement design and regression tests.
+- Do not blindly revoke REFERENCES, TRIGGER or PostgreSQL 17 MAINTAIN privileges. Evaluate these separately.
+- These catalog findings do not establish an exploitable anonymous HTTP path. No live anon-key HTTP probe was performed.
+
+This is a policy/grant inventory, not proof of runtime behavior for every PostgREST request. All checks were read-only; no live privileges or policies were changed.
