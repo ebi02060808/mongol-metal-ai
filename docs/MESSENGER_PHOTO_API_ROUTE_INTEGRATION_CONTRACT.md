@@ -103,10 +103,28 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 
 ## 6. Validation and remaining acceptance gates
 
-- Earlier GitHub Actions run `47323906415` passed the signing-policy hardening tests. The latest branch update adds shared member/assignment access helpers, applies them to both routes, and adds tests for authenticated member identity, owner-scope resolution, admin access, employee assignment, and strict read-all permission. The latest run must pass before this revision is considered validated.
-- These are pure policy/contract tests plus route syntax checks, not a live Supabase integration test or full HTTP handler mock. The database query's `.eq('user_id', ownerUserId)` remains visible in each route; route-level mocks for query execution and auth ordering are still outstanding.
+### Current branch implementation
+- Both legacy routes now use shared member/assignment policy helpers from `lib/legacy-photo-api-policy.js`.
+- Single-photo route checks authenticated membership, owner-scoped order, and employee assignment before querying Messenger sessions/photos or signing Storage URLs.
+- Batch route checks authenticated membership, owner scope, and employee visibility before querying sessions/photos; ambiguous duplicate order-number mapping fails closed.
+- Single-photo signing uses `signAuthorizedLegacyOrderPhotos`; malformed rows, unknown sessions, ambiguous mappings, and signing failures do not expose Storage paths.
+- Both route handlers expose dependency-injected factories for mocked HTTP tests; production default exports still load the Supabase client dynamically.
+- The stable-draft reconciliation helper now refuses to link drafts unless `draft_status === "confirmed"`. This is a pure helper guard, not a database-enforced lifecycle constraint.
+
+### Verified CI evidence
+- GitHub Actions run `47325592643` completed successfully on commit `915b7cc88943388a8b626baeeb3ab9610715493d`.
+- CI checked JavaScript syntax for every `api/*.js` and `lib/*.js` file.
+- CI ran every `tests/*.test.js` file: **224 tests passed, 0 failed**.
+- This complete run includes the mocked photo API handler tests and the previously separate company-action, legacy compatibility, and static API security contract tests.
+- The mocked photo route suite currently contains 14 HTTP-handler cases. These validate the mocked query/client behavior only; they do not execute against PostgreSQL or Supabase.
+
+### Still not proven / required gates
+- No live Supabase integration, PostgreSQL FK/RLS/GRANT, Storage policy, RPC transaction, concurrency, or real Meta webhook integration test has been run.
+- The mock Supabase query builder is not a substitute for actual PostgREST semantics, database constraints, or authorization policies.
+- The legacy routes still discover historical Messenger sessions by human-readable order number. The containment resolver rejects ambiguous mappings, but the relationship is not yet a durable company/Page/draft/order FK.
+- The live schema still lacks the proposed company foundation and v2 Messenger tables; production data and orphan counts remain unverified because the read-only connector authentication failed.
 - Keep v2 implementation disabled until tenant schema exists in an isolated database.
-- Prove PostgreSQL constraints, RLS, Storage policy, and transaction behavior in disposable test infrastructure.
+- Prove PostgreSQL constraints, RLS, Storage policy, transaction behavior, and concurrency in disposable test infrastructure.
 - Compare existing Mongol Metal behavior and ensure no legitimate photo is hidden without a review path.
 - Obtain explicit production migration approval before deployment.
 
