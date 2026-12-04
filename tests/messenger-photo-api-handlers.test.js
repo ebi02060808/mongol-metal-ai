@@ -268,3 +268,52 @@ test("batch photo handler preserves bigint IDs without JavaScript Number roundin
   const orderQuery = mock.calls.find(call => call.kind === "from" && call.table === "orders").query;
   assert.deepEqual(orderQuery.filters.find(([, key]) => key === "id")[2], [largeId]);
 });
+
+
+test("batch photo handler rejects canonical company roles until an explicit migration adapter exists", async () => {
+  const mock = createSupabaseMock({
+    member: { user_id: "user-1", role: "company_admin", owner_user_id: "owner-1" }
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(res.body, {
+    success: false,
+    message: "Ажилтны эсвэл админы эрх шаардлагатай."
+  });
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
+});
+
+test("batch photo handler rejects a membership row belonging to another user", async () => {
+  const mock = createSupabaseMock({
+    member: { user_id: "different-user", role: "admin", owner_user_id: "owner-1" }
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
+});
+
+test("batch photo handler fails closed when the legacy membership lookup errors", async () => {
+  const mock = createSupabaseMock({ memberError: new Error("membership lookup failed") });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
+});
+
+test("batch photo handler does not query Messenger sessions when no requested order is visible", async () => {
+  const mock = createSupabaseMock({
+    member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: false },
+    orders: [{ id: 11, messenger_order_number: "MP-11", assigned_to: "another-employee" }]
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.photoOrderIds, []);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "messenger_sessions"), false);
+});
