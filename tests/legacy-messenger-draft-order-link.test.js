@@ -15,7 +15,8 @@ const drafts = [{
   page_connection_id: "page-a",
   sender_id: "sender-1",
   legacy_workflow_uuid: "workflow-uuid-1",
-  legacy_order_number: "MP-1001"
+  legacy_order_number: "MP-1001",
+  draft_status: "confirmed"
 }];
 const orders = [{
   id: 501,
@@ -91,4 +92,26 @@ test("rejects malformed inputs and invalid resolved IDs", () => {
     }).reason,
     "resolved_identifier_invalid"
   );
+});
+
+test("does not link an open, cancelled, or abandoned draft to a confirmed order", () => {
+  for (const draft_status of ["open", "cancelled", "abandoned", "unknown"]) {
+    const result = resolveLegacyMessengerDraftOrderLink({
+      legacyRecord,
+      drafts: [{ ...drafts[0], draft_status }],
+      orders
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "draft_not_confirmed");
+  }
+});
+
+test("requires an explicitly confirmed draft state", () => {
+  const { draft_status, ...missingStatus } = drafts[0];
+  const result = resolveLegacyMessengerDraftOrderLink({
+    legacyRecord,
+    drafts: [missingStatus],
+    orders
+  });
+  assert.equal(result.reason, "draft_not_confirmed");
 });
