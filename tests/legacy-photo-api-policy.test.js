@@ -71,3 +71,54 @@ test("batch status maps only visible orders and ignores unknown photo sessions",
   });
   assert.deepEqual(result, { ok: true, photoOrderIds: [101] });
 });
+
+
+test("does not ask Storage to sign rows with missing IDs or empty paths", async () => {
+  const signedPaths = [];
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [sessions[0]],
+    photoRows: [
+      { id: 3, order_id: "session-a", file_path: "" },
+      { id: 4, order_id: "session-a", file_path: "   " },
+      { order_id: "session-a", file_path: "private/no-id.jpg" },
+      { id: 5, order_id: "session-a", file_path: "private/valid.jpg" }
+    ],
+    createSignedUrl: async path => {
+      signedPaths.push(path);
+      return { data: { signedUrl: "signed:" + path }, error: null };
+    }
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(signedPaths, ["private/valid.jpg"]);
+  assert.deepEqual(result.photos.map(photo => photo.id), [5]);
+});
+
+test("Storage signing failures do not expose object paths or failed URLs", async () => {
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [sessions[0]],
+    photoRows: [
+      { id: 6, order_id: "session-a", file_path: "private/fails.jpg" }
+    ],
+    createSignedUrl: async () => ({
+      data: null,
+      error: { message: "private storage detail" }
+    })
+  });
+
+  assert.deepEqual(result, { ok: true, photos: [] });
+});
+
+test("requires a signing callback and fails closed without invoking Storage", async () => {
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [sessions[0]],
+    photoRows: [{ id: 7, order_id: "session-a", file_path: "private/photo.jpg" }]
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "signed_url_callback_required");
+  assert.deepEqual(result.photos, []);
+});
