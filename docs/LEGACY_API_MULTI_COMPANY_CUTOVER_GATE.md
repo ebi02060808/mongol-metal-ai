@@ -1,6 +1,6 @@
 # Legacy API multi-company cutover gate
 
-Date: 2026-11-30
+Date: 2026-12-04
 Branch: `messenger-webhook-event-contracts`
 Status: PRE-INTEGRATION GATE. Documentation only. No production route, database, token, or deployment changes.
 
@@ -47,9 +47,10 @@ Recommended order after all foundation gates pass:
 
 ## Current test evidence
 
-- Full branch CI run `47327754235` completed successfully.
-- The workflow installed runtime dependencies, verified the dependency tree, ran `npm audit --omit=dev` with 0 vulnerabilities, syntax-checked all `api/*.js` and `lib/*.js` files, and ran every `tests/*.test.js` file: **244 tests passed, 0 failed**.
-- Coverage includes pure tenant/membership contracts, legacy permission mapping, Messenger routing/idempotency contracts, static authorization checks across legacy APIs, mocked photo API handlers, bigint boundary checks, webhook privacy/signature-order checks, and a jsPDF output smoke test.
+- Latest full branch CI run `47328814679` completed successfully on commit `49c1086ec32352d9ea4c469096fb6f92220f485f`.
+- The workflow installed runtime dependencies, verified the dependency tree, ran `npm audit --omit=dev` with 0 vulnerabilities, syntax-checked all `api/*.js` and `lib/*.js` files, and ran every `tests/*.test.js` file: **245 tests passed, 0 failed**.
+- Coverage includes pure tenant/membership contracts, legacy permission mapping, Messenger routing/idempotency contracts, static authorization checks across legacy APIs, mocked photo API handlers, bigint boundary checks (including the legacy status and payment APIs), webhook privacy/signature-order checks, and a jsPDF output smoke test.
+- The legacy status and employee-payment routes now normalize incoming PostgreSQL bigint order IDs as canonical decimal strings; they no longer rely on lossy JavaScript `Number` conversion. This was added to the static route contract and passed in the latest full CI run.
 - These tests are synthetic Node tests and mocked handlers. They are not live route-to-Supabase, PostgreSQL, RLS, RPC, Storage, concurrency, or full tenant-isolation integration tests.
 
 ## Explicit non-actions
