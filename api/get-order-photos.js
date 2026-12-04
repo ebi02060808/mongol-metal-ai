@@ -1,3 +1,4 @@
+import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { resolveLegacyPhotoMemberAccess, resolveLegacyPhotoOrderAccess, signAuthorizedLegacyOrderPhotos } from "../lib/legacy-photo-api-policy.js";
 export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabaseSecretKey } = {}) {
   if (typeof createClient !== "function") {
@@ -58,9 +59,9 @@ export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabas
     }
 
     const ownerUserId = memberAccess.ownerUserId;
-    const orderId = req.query.orderId;
+    const orderId = normalizePositiveBigintId(req.query.orderId);
 
-    if (!orderId || !/^\d+$/.test(String(orderId)) || BigInt(String(orderId)) <= 0n) {
+    if (!orderId) {
       return res.status(400).json({
         success: false,
         message: "Захиалгын ID буруу байна."
