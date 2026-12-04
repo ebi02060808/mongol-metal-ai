@@ -6,9 +6,9 @@ This is a pure, synthetic authorization contract. It is not wired into API route
 
 | Messenger action | Required company capability |
 |---|---|
-| Read a conversation | `messenger_read` |
-| Create an order | `orders_create` |
-| Attach an order photo | `orders_update` |
+| Read a conversation | `messenger.read` |
+| Create an order | `orders.create` |
+| Attach an order photo | `orders.update` |
 
 ## Required server-side sequence
 
