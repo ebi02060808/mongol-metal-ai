@@ -133,4 +133,4 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 
 ## 7. Non-actions
 
-The two API route files and this documentation were changed on the code branch only. No production data, Supabase schema, Storage policy/object, Meta setting/token, or deployment was changed.
+Selected legacy API routes, shared helpers, tests, workflow configuration, and documentation were changed on this development branch only. No production data, Supabase schema, Storage policy/object, Meta setting/token, or deployment was changed.
