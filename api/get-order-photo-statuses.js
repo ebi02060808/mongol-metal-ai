@@ -17,7 +17,7 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
 
     const orderIds = req.body?.orderIds;
     if (!Array.isArray(orderIds) || orderIds.length === 0 || orderIds.length > 200 ||
-        orderIds.some(id => !/^\d+$/.test(String(id)))) {
+        orderIds.some(id => !/^\d+$/.test(String(id)) || BigInt(String(id)) <= 0n)) {
       return res.status(400).json({ success: false, message: "Захиалгын жагсаалт буруу байна." });
     }
 
@@ -45,7 +45,8 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
     }
 
     const ownerUserId = memberAccess.ownerUserId;
-    const uniqueIds = [...new Set(orderIds.map(id => Number(id)))];
+    // Keep bigint IDs as canonical decimal strings; Number() can silently round them.
+    const uniqueIds = [...new Set(orderIds.map(id => BigInt(String(id)).toString()))];
     const { data: orders, error: ordersError } = await supabase
       .from("orders")
       .select("id, messenger_order_number, assigned_to")
