@@ -130,8 +130,8 @@ Run in an isolated database with synthetic Company A / Company B fixtures and no
 13. Run concurrent same-key requests; assert one logical result.
 14. Run concurrent different-key payment requests against the same balance; assert no overpayment and no duplicate payment.
 15. Verify wrong actor, wrong owner, missing employee row, disabled capability, and cross-company/foreign order all fail closed.
-16. Verify Messenger notification is never sent for a rolled-back status change.
-17. Verify all old response fields and frontend status/payment displays remain compatible.
+16. Verify Messenger notification is never sent for a rolled-back status change; separately test the at-least-once duplicate-delivery edge case.
+17. Verify all old response fields and frontend status/payment displays remain compatible. In particular, inspect the current `notificationSent` response semantics: the legacy route may report `true` when a Page token exists even if the later notification request fails, so decide whether to preserve that legacy meaning or correct it behind a versioned/feature-flagged response contract.
 18. Verify function ACLs and RLS/role behavior using actual database roles.
 
 ## 9. Safe implementation sequence
