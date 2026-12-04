@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Branch: `messenger-webhook-event-contracts`
-Status: DESIGN / TEST CONTRACT ONLY. No API route or production behavior changed.
+Status: LEGACY CONTAINMENT PATCH IMPLEMENTED ON THIS BRANCH ONLY. Not deployed; production behavior is unchanged.
 
 ## 1. Scope
 
@@ -14,9 +14,9 @@ The current handlers are legacy single-company endpoints. They authenticate with
 
 This contract does not certify company isolation. The production schema has no verified company/Page relationship for these rows.
 
-## 2. Immediate legacy containment option (not yet implemented)
+## 2. Immediate legacy containment (implemented on this branch)
 
-The existing pure helper `resolveLegacyPhotoOrderMapping` can prevent ambiguous order-number associations while retaining the legacy data model. If separately approved for a code-only branch patch:
+The two legacy API handlers now call `resolveLegacyPhotoOrderMapping` after the existing authentication, owner-scope, and employee-visibility checks. The single-order route performs no Storage signing unless the mapping succeeds, and filters photo rows to the uniquely matched session. The batch route returns only resolver-mapped visible order IDs and returns a generic 409 conflict for ambiguous mappings.
 
 ### Single-order photo route
 1. Authenticate caller and resolve legacy admin/member as today.
@@ -101,16 +101,15 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 | Same order number in two companies (v2) | Isolated by company FK | Isolated by company FK |
 | Client submits Storage path (v2) | Ignored | Not accepted |
 
-## 6. Acceptance gates
+## 6. Validation and remaining acceptance gates
 
-Before any route code is changed:
-1. Decide whether to apply the legacy containment patch on the current branch.
-2. Add route-level mock tests for auth, owner scope, assignment, duplicate session, unknown photo session, and signed URL call ordering.
-3. Keep v2 implementation disabled until tenant schema exists in an isolated database.
-4. Prove PostgreSQL constraints, RLS, Storage policy, and transaction behavior in disposable test infrastructure.
-5. Compare existing Mongol Metal behavior and ensure no legitimate photo is hidden without a review path.
-6. Obtain explicit production migration approval before deployment.
+- GitHub Actions run `47323116355` passed, including Node syntax checks for both changed API handlers and the existing pure resolver contract tests.
+- This is not a live Supabase integration test or an end-to-end API mock test. The repository still needs route-level mock tests for auth, owner scope, assignment, duplicate sessions, unknown photo sessions, and signed URL call ordering.
+- Keep v2 implementation disabled until tenant schema exists in an isolated database.
+- Prove PostgreSQL constraints, RLS, Storage policy, and transaction behavior in disposable test infrastructure.
+- Compare existing Mongol Metal behavior and ensure no legitimate photo is hidden without a review path.
+- Obtain explicit production migration approval before deployment.
 
 ## 7. Non-actions
 
-No route code, API contract, production data, Supabase schema, Storage policy/object, Meta setting/token, or deployment was changed while writing this document.
+The two API route files and this documentation were changed on the code branch only. No production data, Supabase schema, Storage policy/object, Meta setting/token, or deployment was changed.
