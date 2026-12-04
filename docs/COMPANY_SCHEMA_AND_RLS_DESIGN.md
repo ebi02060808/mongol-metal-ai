@@ -34,7 +34,7 @@ Only an approved company onboarding flow can create and activate a company. A ne
 - `id uuid primary key`
 - `company_id uuid not null references companies(id)`
 - `user_id uuid not null references auth.users(id)`
-- `role text not null` — owner, admin, manager, accountant, employee, optional viewer
+- `role text not null` — owner, company_admin, manager, accountant, employee, optional viewer
 - `status text not null` — invited, active, disabled
 - `permissions jsonb not null default '{}'`
 - `created_at timestamptz not null`
