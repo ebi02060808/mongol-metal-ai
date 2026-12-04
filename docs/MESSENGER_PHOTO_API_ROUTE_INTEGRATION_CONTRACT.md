@@ -103,8 +103,8 @@ Every relation must constrain `company_id`. The draft must belong to the same Pa
 
 ## 6. Validation and remaining acceptance gates
 
-- GitHub Actions run `47323906415` passed. It includes Node syntax checks for both API handlers and the contract suite, including tests that prove ambiguous mappings do not invoke Storage signing, malformed photo rows are not signed, and Storage signing failures do not expose object paths.
-- This is not a live Supabase integration test or a complete end-to-end API mock test. Route-level mock tests for authentication, owner scope, and employee assignment remain outstanding.
+- Earlier GitHub Actions run `47323906415` passed the signing-policy hardening tests. The latest branch update adds shared member/assignment access helpers, applies them to both routes, and adds tests for authenticated member identity, owner-scope resolution, admin access, employee assignment, and strict read-all permission. The latest run must pass before this revision is considered validated.
+- These are pure policy/contract tests plus route syntax checks, not a live Supabase integration test or full HTTP handler mock. The database query's `.eq('user_id', ownerUserId)` remains visible in each route; route-level mocks for query execution and auth ordering are still outstanding.
 - Keep v2 implementation disabled until tenant schema exists in an isolated database.
 - Prove PostgreSQL constraints, RLS, Storage policy, and transaction behavior in disposable test infrastructure.
 - Compare existing Mongol Metal behavior and ensure no legitimate photo is hidden without a review path.
