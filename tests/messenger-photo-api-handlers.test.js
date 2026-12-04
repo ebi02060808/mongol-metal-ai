@@ -218,7 +218,7 @@ test("batch photo handler rejects wrong method without creating a Supabase clien
 test("batch photo handler rejects malformed or oversized order ID lists before database access", async () => {
   const mock = createSupabaseMock();
   const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
-  for (const orderIds of [[], ["bad"], Array.from({ length: 201 }, (_, i) => i + 1)]) {
+  for (const orderIds of [[], ["bad"], ["0"], ["9223372036854775808"], ["999999999999999999999999999999"], Array.from({ length: 201 }, (_, i) => i + 1)]) {
     const res = responseRecorder();
     await handler(request("POST", { body: { orderIds } }), res);
     assert.equal(res.statusCode, 400);
@@ -245,8 +245,12 @@ test("single photo handler rejects zero order ID", async () => {
   const mock = createSupabaseMock();
   const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
   const res = responseRecorder();
-  await handler(request("GET", { query: { orderId: "0" } }), res);
-  assert.equal(res.statusCode, 400);
+  for (const orderId of ["0", "9223372036854775808", "999999999999999999999999999999"]) {
+    const invalidRes = responseRecorder();
+    await handler(request("GET", { query: { orderId } }), invalidRes);
+    assert.equal(invalidRes.statusCode, 400);
+  }
+  assert.equal(res.statusCode, null);
   assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
 });
 
