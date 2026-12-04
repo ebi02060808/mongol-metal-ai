@@ -239,3 +239,28 @@ test("batch photo handler permits employee read-all only when the database flag 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body.photoOrderIds, [11]);
 });
+
+
+test("single photo handler rejects zero order ID", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { query: { orderId: "0" } }), res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(mock.calls.some(call => call.kind === "from" && call.table === "orders"), false);
+});
+
+test("batch photo handler preserves bigint IDs without JavaScript Number rounding", async () => {
+  const largeId = "9007199254740993";
+  const mock = createSupabaseMock({
+    orders: [{ id: largeId, messenger_order_number: "MP-LARGE", assigned_to: "user-1" }],
+    sessions: [{ order_id: "sess-large", order_number: "MP-LARGE" }],
+    photos: [{ order_id: "sess-large" }]
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [largeId] } }), res);
+  assert.equal(res.statusCode, 200);
+  const orderQuery = mock.calls.find(call => call.kind === "from" && call.table === "orders").query;
+  assert.deepEqual(orderQuery.filters.find(([, key]) => key === "id")[2], [largeId]);
+});
