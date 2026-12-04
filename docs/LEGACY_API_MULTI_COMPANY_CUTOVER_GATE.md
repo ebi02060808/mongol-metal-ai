@@ -47,9 +47,10 @@ Recommended order after all foundation gates pass:
 
 ## Current test evidence
 
-- The latest Messenger company action workflow completed successfully after the date-regex fix.
-- The workflow run reported 53 tests passed and 0 failed.
-- Those tests include static checks of selected legacy API source guards. They are not live route, database, RLS, RPC, Storage, or tenant-isolation tests.
+- Full branch CI run `47325723282` completed successfully.
+- The workflow syntax-checked all `api/*.js` and `lib/*.js` files and ran every `tests/*.test.js` file: **231 tests passed, 0 failed**.
+- Coverage includes pure tenant/membership contracts, legacy permission mapping, Messenger routing/idempotency contracts, static API security checks, and mocked photo API handlers.
+- These tests are synthetic Node tests and mocked handlers. They are not live route-to-Supabase, PostgreSQL, RLS, RPC, Storage, concurrency, or full tenant-isolation integration tests.
 
 ## Explicit non-actions
 
