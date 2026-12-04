@@ -1,9 +1,8 @@
-import {
-  resolveAuthorizedLegacyPhotoStatuses,
-  resolveLegacyPhotoMemberAccess
-} from "../lib/legacy-photo-api-policy.js";
-
-export default async function handler(req, res) {
+export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, supabaseSecretKey } = {}) {
+  if (typeof createClient !== "function") {
+    throw new TypeError("createClient dependency is required");
+  }
+  return async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ success: false, message: "POST method required" });
   }
@@ -22,10 +21,7 @@ export default async function handler(req, res) {
     }
 
     const { createClient } = await import("@supabase/supabase-js");
-    const supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SECRET_KEY
-    );
+    const supabase = createClient(supabaseUrl, supabaseSecretKey);
 
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData?.user) {
@@ -119,4 +115,14 @@ export default async function handler(req, res) {
       message: "Зурагтай захиалгын мэдээлэл авах үед алдаа гарлаа."
     });
   }
+  };
+}
+
+export default async function handler(req, res) {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createGetOrderPhotoStatusesHandler({
+    createClient,
+    supabaseUrl: process.env.SUPABASE_URL,
+    supabaseSecretKey: process.env.SUPABASE_SECRET_KEY
+  })(req, res);
 }
