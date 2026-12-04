@@ -94,7 +94,7 @@ test("quote PDF route authenticates, checks order-creation capability, and scope
   assert.match(quotePdfRoute, /member\.can_create_orders !== true/);
   assert.match(quotePdfRoute, /\.eq\("user_id", ownerUserId\)/);
   assert.match(quotePdfRoute, /decodePdf\(body\.pdfBase64\)/);
-  assert.match(quotePdfRoute, /pdfBuffer\.subarray\(0, 5\)\.toString\("ascii"\) !== "%PDF-"/);
+  assert.match(quotePdfRoute, /buffer\.subarray\(0, 5\)\.toString\("ascii"\) !== "%PDF-"/);
 });
 
 test("staff assignment and work-progress routes use safe bigint normalization", () => {
