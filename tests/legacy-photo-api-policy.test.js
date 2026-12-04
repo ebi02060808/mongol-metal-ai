@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  signAuthorizedLegacyOrderPhotos,
+  resolveAuthorizedLegacyPhotoStatuses
+} from "../lib/legacy-photo-api-policy.js";
+
+const order = { id: 101, messenger_order_number: "MP-101" };
+const sessions = [
+  { order_id: "session-a", order_number: "MP-101" },
+  { order_id: "session-b", order_number: "MP-102" }
+];
+
+test("single-order photo signing occurs only after an unambiguous authorized mapping", async () => {
+  const signedPaths = [];
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [sessions[0]],
+    photoRows: [
+      { id: 1, order_id: "session-a", file_path: "db/session-a/photo.jpg", created_at: "2026-12-01" },
+      { id: 2, order_id: "unknown-session", file_path: "db/unknown/photo.jpg", created_at: "2026-12-01" }
+    ],
+    createSignedUrl: async path => {
+      signedPaths.push(path);
+      return { data: { signedUrl: "signed:" + path }, error: null };
+    }
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(signedPaths, ["db/session-a/photo.jpg"]);
+  assert.deepEqual(result.photos.map(photo => photo.id), [1]);
+});
+
+test("ambiguous session mapping returns before any signed URL is created", async () => {
+  let signedCount = 0;
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [
+      sessions[0],
+      { order_id: "session-a2", order_number: "MP-101" }
+    ],
+    photoRows: [
+      { id: 1, order_id: "session-a", file_path: "private/photo.jpg" }
+    ],
+    createSignedUrl: async () => {
+      signedCount += 1;
+      return { data: { signedUrl: "signed" }, error: null };
+    }
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "ambiguous_order_number_session");
+  assert.equal(signedCount, 0);
+});
+
+test("batch status fails closed for duplicate visible order numbers", () => {
+  const result = resolveAuthorizedLegacyPhotoStatuses({
+    visibleOrders: [order, { id: 102, messenger_order_number: "MP-101" }],
+    sessions: [sessions[0]],
+    photos: [{ order_id: "session-a" }]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "duplicate_visible_order_number");
+});
+
+test("batch status maps only visible orders and ignores unknown photo sessions", () => {
+  const result = resolveAuthorizedLegacyPhotoStatuses({
+    visibleOrders: [order],
+    sessions: [sessions[0]],
+    photos: [{ order_id: "session-a" }, { order_id: "not-visible" }]
+  });
+  assert.deepEqual(result, { ok: true, photoOrderIds: [101] });
+});
