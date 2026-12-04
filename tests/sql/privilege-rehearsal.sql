@@ -154,3 +154,44 @@ END $$;
 RESET ROLE;
 
 SELECT 'PASS: synthetic grants and RLS rehearsal' AS result;
+
+
+-- Candidate Phase 2: test server-only Messenger table access.
+-- This is a rehearsal only. Do not apply to production until all browser/client
+-- paths have been exhaustively checked and a rollback plan is approved.
+REVOKE SELECT, INSERT, UPDATE, DELETE ON
+  public.messenger_sessions, public.messenger_order_items, public.messenger_order_photos
+FROM anon, authenticated;
+
+DO $$
+DECLARE t text;
+DECLARE p text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'messenger_sessions','messenger_order_items','messenger_order_photos'
+  ] LOOP
+    FOREACH p IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE'] LOOP
+      IF has_table_privilege('anon', 'public.' || t, p) THEN
+        RAISE EXCEPTION 'anon retains % on % after candidate Phase 2', p, t;
+      END IF;
+      IF has_table_privilege('authenticated', 'public.' || t, p) THEN
+        RAISE EXCEPTION 'authenticated retains % on % after candidate Phase 2', p, t;
+      END IF;
+      IF NOT has_table_privilege('service_role', 'public.' || t, p) THEN
+        RAISE EXCEPTION 'service_role lost % on % after candidate Phase 2', p, t;
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
+-- The trusted server role still reads Messenger rows after public client grants are removed.
+SET ROLE service_role;
+DO $$
+DECLARE n bigint;
+BEGIN
+  SELECT count(*) INTO n FROM public.messenger_sessions;
+  IF n <> 1 THEN RAISE EXCEPTION 'service_role Messenger access failed after candidate Phase 2'; END IF;
+END $$;
+RESET ROLE;
+
+SELECT 'PASS: candidate server-only Messenger grants rehearsal' AS result;
