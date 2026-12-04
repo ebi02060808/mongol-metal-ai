@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -40,16 +41,17 @@ export default async function handler(req, res) {
 
     const ownerUserId = admin.owner_user_id || user.id;
     const isAdmin = admin.role === "admin";
-    const { orderId, newStatus, confirmationIncome, remainingIncome, unpaidBalance } = req.body || {};
+    const { orderId: rawOrderId, newStatus, confirmationIncome, remainingIncome, unpaidBalance } = req.body || {};
+    const normalizedOrderId = normalizePositiveBigintId(rawOrderId);
     const allowedStatuses = ["Шинэ", "Холбогдсон", "Үнийн санал", "Баталгаажсан", "Дууссан"];
-    if (!orderId || !allowedStatuses.includes(newStatus)) {
+    if (!normalizedOrderId || !allowedStatuses.includes(newStatus)) {
       return res.status(400).json({ error: "Захиалга эсвэл төлөв буруу байна." });
     }
 
     const { data: order, error: fetchError } = await supabase
       .from("orders")
       .select("*")
-      .eq("id", orderId)
+      .eq("id", normalizedOrderId)
       .eq("user_id", ownerUserId)
       .maybeSingle();
 
@@ -114,7 +116,7 @@ export default async function handler(req, res) {
       }
       const { error: balanceUpdateError } = await supabase.from("orders")
         .update({ unpaid_balance: amount })
-        .eq("id", orderId)
+        .eq("id", normalizedOrderId)
         .eq("user_id", ownerUserId);
       if (balanceUpdateError) return res.status(500).json({ error: "Үлдэгдэл хадгалж чадсангүй: " + balanceUpdateError.message });
       return res.status(200).json({ success: true, message: "Төлөгдөөгүй үлдэгдэл шинэчлэгдлээ." });
@@ -130,7 +132,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "Төлбөрийн огноо буруу байна." });
       }
       const { data: paymentResult, error: paymentError } = await supabase.rpc("mark_order_unpaid_balance_paid", {
-        p_order_id: orderId,
+        p_order_id: normalizedOrderId,
         p_owner_user_id: ownerUserId,
         p_actor_user_id: user.id,
         p_entry_date: entryDate
@@ -218,7 +220,7 @@ export default async function handler(req, res) {
         .from("finance_entries")
         .select("id, amount, category, description, entry_date, payment_method")
         .eq("user_id", ownerUserId)
-        .eq("order_id", orderId)
+        .eq("order_id", normalizedOrderId)
         .eq("entry_type", "income")
         .in("category", ["Урьдчилгаа орлого", "Бүтэн төлбөрийн орлого"]);
       if (priorIncomeError) return res.status(500).json({ error: "Өмнөх орлогыг шалгаж чадсангүй: " + priorIncomeError.message });
@@ -253,7 +255,7 @@ export default async function handler(req, res) {
       } else {
         const { data: insertedIncome, error: incomeInsertError } = await supabase
           .from("finance_entries").insert({
-            user_id: ownerUserId, created_by: user.id, order_id: orderId, entry_type: "income",
+            user_id: ownerUserId, created_by: user.id, order_id: normalizedOrderId, entry_type: "income",
             amount, category, description: incomeDescription, entry_date: entryDate, payment_method: paymentMethod
           }).select("id").single();
         if (incomeInsertError) return res.status(500).json({ error: "Орлого бүртгэж чадсангүй. Захиалгын төлөв өөрчлөгдөөгүй: " + incomeInsertError.message });
@@ -265,7 +267,7 @@ export default async function handler(req, res) {
         .from("finance_entries")
         .select("amount")
         .eq("user_id", ownerUserId)
-        .eq("order_id", orderId)
+        .eq("order_id", normalizedOrderId)
         .eq("entry_type", "income");
       if (confirmationRowsError) {
         if (confirmationIncomeEntryId) {
@@ -319,7 +321,7 @@ export default async function handler(req, res) {
         .from("finance_entries")
         .select("amount")
         .eq("user_id", ownerUserId)
-        .eq("order_id", orderId)
+        .eq("order_id", normalizedOrderId)
         .eq("entry_type", "income");
       if (priorIncomeRowsError) {
         return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шалгаж чадсангүй: " + priorIncomeRowsError.message });
@@ -369,7 +371,7 @@ export default async function handler(req, res) {
       }
       if (amount > 0) {
         const { data: priorRemaining, error: priorRemainingError } = await supabase
-          .from("finance_entries").select("id").eq("user_id", ownerUserId).eq("order_id", orderId)
+          .from("finance_entries").select("id").eq("user_id", ownerUserId).eq("order_id", normalizedOrderId)
           .eq("entry_type", "income").eq("category", "Үлдэгдэл орлого").limit(1).maybeSingle();
         if (priorRemainingError) return res.status(500).json({ error: "Өмнөх үлдэгдэл орлогыг шалгаж чадсангүй: " + priorRemainingError.message });
         if (priorRemaining) {
@@ -377,7 +379,7 @@ export default async function handler(req, res) {
         } else {
           const { data: insertedRemaining, error: remainingInsertError } = await supabase
             .from("finance_entries").insert({
-              user_id: ownerUserId, created_by: user.id, order_id: orderId, entry_type: "income",
+              user_id: ownerUserId, created_by: user.id, order_id: normalizedOrderId, entry_type: "income",
               amount, category: "Үлдэгдэл орлого", payment_method: paymentMethod,
               description: "Захиалгын үлдэгдэл төлбөр: " + String(remainingIncome.description || "").slice(0, 500),
               entry_date: entryDate
@@ -396,7 +398,7 @@ export default async function handler(req, res) {
         : newStatus === "Баталгаажсан"
           ? { status: newStatus, unpaid_balance: confirmationPaymentSummary.unpaid_balance }
           : { status: newStatus })
-      .eq("id", orderId)
+      .eq("id", normalizedOrderId)
       .eq("user_id", ownerUserId)
       .select("id, status, messenger_sender_id, messenger_order_number")
       .maybeSingle();
@@ -429,7 +431,7 @@ export default async function handler(req, res) {
     const { data: statusHistoryRows, error: statusHistoryLookupError } = await supabase
       .from("order_history")
       .select("id")
-      .eq("order_id", orderId)
+      .eq("order_id", normalizedOrderId)
       .eq("user_id", ownerUserId)
       .eq("event_type", "updated")
       .is("actor_user_id", null)
@@ -454,7 +456,7 @@ export default async function handler(req, res) {
     // Өмнө бүртгэсэн орлогын дүн/төрөл өөрчлөгдсөн бол төлбөрийн түүхэнд тусад нь тэмдэглэнэ.
     if (confirmationIncomeUpdatedId && confirmationIncomePrevious) {
       const { error: paymentHistoryError } = await supabase.from("order_history").insert({
-        order_id: orderId,
+        order_id: normalizedOrderId,
         user_id: ownerUserId,
         actor_user_id: user.id,
         event_type: "payment_received",
@@ -478,7 +480,7 @@ export default async function handler(req, res) {
     if (confirmationIncomeEntryId) {
       const paymentCategory = confirmationIncome?.paymentType === "full" ? "Бүтэн төлбөрийн орлого" : "Урьдчилгаа орлого";
       const { error: newPaymentHistoryError } = await supabase.from("order_history").insert({
-        order_id: orderId,
+        order_id: normalizedOrderId,
         user_id: ownerUserId,
         actor_user_id: user.id,
         event_type: "payment_received",
@@ -496,7 +498,7 @@ export default async function handler(req, res) {
     // Дуусгах үед авсан үлдэгдэл төлбөрийг мөн тусдаа түүхийн үйл явдал болгоно.
     if (remainingIncomeEntryId) {
       const { error: remainingPaymentHistoryError } = await supabase.from("order_history").insert({
-        order_id: orderId,
+        order_id: normalizedOrderId,
         user_id: ownerUserId,
         actor_user_id: user.id,
         event_type: "payment_received",
