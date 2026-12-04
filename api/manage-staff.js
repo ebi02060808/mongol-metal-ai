@@ -1,3 +1,4 @@
+import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -117,8 +118,8 @@ export default async function handler(req, res) {
     }
 
     if (action === "assign-order") {
-      const validOrderId = (typeof orderId === "number" && Number.isInteger(orderId) && orderId > 0) || (typeof orderId === "string" && /^\d+$/.test(orderId));
-      if (!validOrderId || (assignedTo !== null && (typeof assignedTo !== "string" || !/^[0-9a-f-]{36}$/i.test(assignedTo)))) {
+      const normalizedOrderId = normalizePositiveBigintId(orderId);
+      if (!normalizedOrderId || (assignedTo !== null && (typeof assignedTo !== "string" || !/^[0-9a-f-]{36}$/i.test(assignedTo)))) {
         return res.status(400).json({ error: "Захиалга эсвэл ажилтны мэдээлэл буруу байна." });
       }
       if (assignedTo) {
@@ -128,7 +129,7 @@ export default async function handler(req, res) {
         if (!employee) return res.status(404).json({ error: "Танай байгууллагын ажилтан олдсонгүй." });
       }
       const { data: order, error: orderError } = await supabase.from("orders").select("id, assigned_to")
-        .eq("id", orderId).eq("user_id", ownerUserId).maybeSingle();
+        .eq("id", normalizedOrderId).eq("user_id", ownerUserId).maybeSingle();
       if (orderError) throw orderError;
       if (!order) return res.status(404).json({ error: "Захиалга олдсонгүй." });
 
@@ -161,7 +162,7 @@ export default async function handler(req, res) {
       if (updateError) throw updateError;
 
       const { error: historyError } = await supabase.from("order_history").insert({
-        order_id: Number(orderId),
+        order_id: normalizedOrderId,
         user_id: ownerUserId,
         actor_user_id: auth.user.id,
         event_type: "updated",
