@@ -40,7 +40,7 @@ Within one database transaction:
 
 The live index is `UNIQUE (user_id, order_id, category) WHERE entry_type='income' AND order_id IS NOT NULL`. It does not include `payment_method`. Reusing `Урьдчилгаа орлого` for a separate QPay row would therefore violate the index. Replacing that index or changing the existing manual RPC would widen the risk and is not required.
 
-Use one QPay-specific finance aggregate row per order, with `payment_method='QPay'`. Keep each invoice's provider payment ID and idempotency result in `qpay_invoice_intents` / callback receipts, and one `payment_received` history event per verified invoice. As more QPay installments arrive, update the same QPay finance row's amount and move its category from QPay advance to QPay full when the order becomes fully paid; for completed orders, move from QPay remaining to QPay final-balance when `unpaid_balance` reaches zero. The existing unique index then remains intact and manual rows remain independent.
+Use one QPay-specific finance aggregate row per order, with `payment_method='QPay'`. Keep each invoice's provider payment ID, verified payment date and idempotency result in `qpay_invoice_intents` / callback receipts, and one `payment_received` history event per verified invoice with `payment_method='QPay'` and the verified payment date. As more QPay installments arrive, update the same QPay finance row's amount and move its category from QPay advance to QPay full when the order becomes fully paid; for completed orders, move from QPay remaining to QPay final-balance when `unpaid_balance` reaches zero. Update that aggregate row's `entry_date` to the latest verified payment date, matching the current manual RPC's aggregate-row behavior; the per-invoice intent and history records preserve each individual payment date. The existing unique index then remains intact and manual rows remain independent.
 
 The four dashboard KPI calculations must aggregate these pairs: manual + QPay advance, manual + QPay full, manual + QPay remaining, and manual + QPay final-balance. Do not expose QPay-prefixed categories in the manual finance-entry dropdown. The payment-method report already groups by `payment_method`, so it can display QPay separately.
 
@@ -57,8 +57,10 @@ The four dashboard KPI calculations must aggregate these pairs: manual + QPay ad
 `tests/sql/qpay-finance-boundary-rehearsal.sql` uses temporary tables and rolls back. It checks:
 - a manual income row remains unchanged while a distinct QPay aggregate row uses a QPay-prefixed category that satisfies the live unique-index shape;
 - exact replay does not add another finance/history row;
-- completed-order partial QPay reduces only the receivable balance;
-- mismatched verified amount cannot claim the intent.
+- multiple installments aggregate into one QPay finance row while each gets its own history event;
+- active-order and completed-order category transitions are correct;
+- dashboard KPI mappings include QPay categories without exposing them to manual entry;
+- mismatched amount, overpayment, duplicate provider payment ID, and unassigned employee are rejected or routed to review.
 
 This rehearsal models the contract, including the live income uniqueness rule and QPay aggregate row behavior; it does not execute the production RPC or prove the live UI behavior.
 
