@@ -10,7 +10,7 @@
 4. Use the QPay server-boundary helper to validate role and payment permission. Browser-supplied actor and owner IDs are ignored.
 5. Load the order constrained by order ID and server-derived owner. Employees may pay only for assigned orders. Only confirmed or completed orders are eligible.
 6. Calculate outstanding MNT balance server-side and reject zero, invalid, or excessive amounts.
-7. Atomically create/load invoice intent before calling QPay. Storage must enforce a unique idempotency key and compare immutable fingerprints under concurrency.
+7. Atomically create/load invoice intent and reserve its amount before calling QPay. The database adapter locks the order row, recalculates outstanding balance from trusted finance/order data, sums active reservations, and inserts the intent in the same transaction.
 8. Only the request that inserted the new intent may call QPay. A pending replay returns stored invoice data; an in-progress or review-required replay never creates a second invoice.
 9. On provider timeout, network exception, invalid response, or local persistence uncertainty, mark the intent for reconciliation. Do not automatically retry invoice POST because the provider may already have created the invoice.
 10. Return only normalized invoice details; never return provider access tokens or credentials.
@@ -20,8 +20,8 @@
 - Supabase Auth: `auth.getUser(accessToken)`.
 - Membership lookup: `admin_users` by verified `user_id`.
 - Order lookup: filter by both order ID and server-derived owner ID.
-- Outstanding balance: trusted calculation from order/finance records, not browser data.
-- Intent store: atomic `createOrGet`, `saveInvoice`, and `markReviewRequired`.
+- Outstanding balance reservation: atomic `createOrGetWithReservation`; must lock the order row and include active `creating`, `pending`, and `review_required` intents in the reserved sum.
+- Intent store: atomic `createOrGetWithReservation`, `saveInvoice`, and `markReviewRequired`.
 - Provider payload builder: server-side merchant invoice configuration only.
 - QPay client: server-only Merchant V2 client with explicit transport and secrets supplied through secure server configuration.
 
@@ -39,4 +39,6 @@ Supabase reference: https://supabase.com/docs/reference/javascript/auth-getuser
 
 The Node concurrency test uses an in-memory fake intent store to exercise two simultaneous identical requests through the handler. It proves only that the handler delegates duplicate suppression to the store contract and that the second request does not call the provider. It is not a substitute for a database uniqueness constraint or a multi-process PostgreSQL race test.
 
-Different idempotency keys for the same order are a separate case. The handler's balance read is not itself a reservation. The eventual production adapter must decide whether outstanding balance is reserved for open invoices (with expiry/cancel release) or whether multiple invoices may be issued while the final verified-payment RPC strictly prevents overpayment and routes excess payment to review. This policy must be settled and tested against the actual storage schema before enabling QPay.
+Different idempotency keys for the same order are a separate case. The handler now requires `createOrGetWithReservation`; it no longer treats a balance read as sufficient protection. `docs/QPAY_RESERVED_INVOICE_INTENT_RPC_DRAFT.sql` defines a draft transaction that locks the order, checks the idempotency replay first, subtracts active reservations, and inserts only when enough unreserved balance remains. `tests/sql/qpay-reservation-rehearsal.sql` exercises a 300,000 MNT balance with two different 200,000 MNT requests: the first reserves, an identical replay does not reserve twice, and the second is rejected. It also confirms that `review_required` retains the reservation and only a reconciled terminal state releases it.
+
+This is still a draft contract, not a production adapter. The SQL rehearsal is isolated CI PostgreSQL, not the live Supabase schema. The production adapter must map the returned JSON fields into the handler's camelCase intent contract, validate the actual schema and finance semantics, and provide a controlled reconciliation path before QPay can be enabled.
