@@ -76,8 +76,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install runtime dependencies
-        run: npm install --ignore-scripts --no-fund
+      - name: Generate a reproducible dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-fund
+      - name: Install exact locked dependencies
+        run: npm ci --ignore-scripts --no-fund
+      - name: Upload generated dependency lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: mongol-metal-ai-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify installed dependency tree
         run: npm ls --depth=0
       - name: Audit production dependencies
