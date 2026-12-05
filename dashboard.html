@@ -3414,9 +3414,8 @@ function escapeHTML(value) {
 async function ensureJsPdfLibrary() {
   if (window.jspdf && typeof window.jspdf.jsPDF === "function") return;
   const sources = [
-    "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js",
-    "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
-    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"
+    "https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js",
+    "https://unpkg.com/jspdf@4.2.1/dist/jspdf.umd.min.js"
   ];
   for (const src of sources) {
     try {
