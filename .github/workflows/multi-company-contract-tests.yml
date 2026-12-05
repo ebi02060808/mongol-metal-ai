@@ -53,6 +53,7 @@ on:
       - "dashboard.html"
       - "docs/QPAY_STORAGE_SCHEMA_DRAFT.sql"
       - "docs/QPAY_FINANCE_BOUNDARY_DESIGN.md"
+      - "docs/QPAY_ATOMIC_FINANCE_RPC_DRAFT.sql"
       - "tests/sql/*.sql"
       - "tests/sql/**/*.sql"
       - "tests/sql/*.sh"
