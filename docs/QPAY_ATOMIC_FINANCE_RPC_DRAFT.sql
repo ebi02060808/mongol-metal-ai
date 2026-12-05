@@ -35,6 +35,7 @@ declare
   v_member public.admin_users%rowtype;
   v_prior_income numeric := 0;
   v_remaining numeric := 0;
+  v_balance_before numeric := 0;
   v_total_received numeric := 0;
   v_qpay_prior numeric := 0;
   v_qpay_category text;
@@ -156,19 +157,19 @@ begin
     raise exception 'QPay provider төлбөрийн дугаар өөр нэхэмжлэхэд бүртгэгдсэн байна.';
   end if;
 
+  select coalesce(sum(fe.amount), 0)
+    into v_prior_income
+    from public.finance_entries as fe
+   where fe.user_id = v_order.user_id
+     and fe.order_id = v_order.id
+     and fe.entry_type = 'income';
+
   if coalesce(v_order.status, '') = 'Дууссан' then
     v_remaining := greatest(0, coalesce(v_order.unpaid_balance, 0));
   else
     if v_order.price is null or v_order.price <= 0 then
       raise exception 'Захиалгын нийт үнэ тодорхойгүй байна.';
     end if;
-
-    select coalesce(sum(fe.amount), 0)
-      into v_prior_income
-      from public.finance_entries as fe
-     where fe.user_id = v_order.user_id
-       and fe.order_id = v_order.id
-       and fe.entry_type = 'income';
 
     v_remaining := greatest(0, v_order.price - v_prior_income);
   end if;
@@ -186,6 +187,8 @@ begin
       'current_balance', v_remaining
     );
   end if;
+
+  v_balance_before := v_remaining;
 
   -- Find the single QPay aggregate row. QPay-prefixed categories are required
   -- by the existing live unique index (user_id, order_id, category); manual
@@ -269,7 +272,7 @@ begin
     order_id, user_id, actor_user_id, event_type, old_values, new_values
   ) values (
     v_order.id, v_order.user_id, p_actor_user_id, 'payment_received',
-    jsonb_build_object('unpaid_balance_before', v_remaining + p_verified_amount_mnt::numeric),
+    jsonb_build_object('unpaid_balance_before', v_balance_before),
     jsonb_build_object(
       'amount', p_verified_amount_mnt,
       'category', v_qpay_category,
