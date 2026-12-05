@@ -110,3 +110,19 @@ test("status and payment routes normalize PostgreSQL bigint order IDs without Nu
   assert.match(paymentRoute, /p_order_id:\s*normalizedOrderId/);
   assert.doesNotMatch(paymentRoute, /Number\(req\.body\?\.orderId\)/);
 });
+
+
+test("payment and order APIs never return raw database error messages to browsers", async () => {
+  const paymentRoute = await readFile(new URL("../api/receive-order-payment.js", import.meta.url), "utf8");
+  const statusRoute = await readFile(new URL("../api/update-order-status.js", import.meta.url), "utf8");
+  const pdfRoute = await readFile(new URL("../api/send-quote-pdf.js", import.meta.url), "utf8");
+  assert.doesNotMatch(paymentRoute, /res\.status\([^)]*\)\.json\(\{[^}]*paymentError\.message/s);
+  assert.doesNotMatch(statusRoute, /res\.status\([^)]*\)\.json\(\{[^}]*\b\w+Error\??\.message/s);
+  assert.doesNotMatch(pdfRoute, /res\.status\([^)]*\)\.json\(\{[^}]*error\.message/s);
+});
+
+test("diagnostic webhook probe is documented and gated outside production", async () => {
+  const probe = await readFile(new URL("../api/webhook-signature-probe.js", import.meta.url), "utf8");
+  assert.match(probe, /process\.env\.NODE_ENV === "production"/);
+  assert.match(probe, /res\.status\(404\)/);
+});
