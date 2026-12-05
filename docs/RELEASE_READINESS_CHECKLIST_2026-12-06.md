@@ -77,3 +77,16 @@ A production release should be considered only when:
 - the owner explicitly approves the production deployment.
 
 **No production database changes, Auth setting changes, real payments, credential setup, or deployment were performed during this audit.**
+
+
+## Verification update — latest green commit
+
+The latest source/test commit `170c6efaf51983e19065da795730bee6d72a9216` passed workflow **#186**:
+
+- Node contract/security tests: **357 passed, 0 failed**.
+- Isolated PostgreSQL privilege, tenant-RLS, Messenger outbox, payment, QPay storage, balance reservation, concurrency, finance-boundary, and atomic-RPC rehearsals: passed.
+- `npm audit`: **0 production dependency vulnerabilities**.
+- Resolved direct dependencies in CI: `@supabase/supabase-js@2.120.0` and `jspdf@4.2.1`.
+- Direct dependency versions are now exact pins in `package.json`, and the browser Supabase CDN reference is pinned to `2.120.0`.
+
+**Still open:** no committed `package-lock.json`; browser XSS/CSP review; API rate limiting; Auth leaked-password protection; real-device acceptance; preview deployment header verification; QPay production wiring. These remain release gates.
