@@ -55,7 +55,7 @@ export default async function handler(req, res) {
       .eq("user_id", ownerUserId)
       .maybeSingle();
 
-    if (fetchError) return res.status(500).json({ error: fetchError.message });
+    if (fetchError) return res.status(500).json({ error: "Захиалгын мэдээллийг шалгахад серверийн алдаа гарлаа." });
     if (!order) return res.status(404).json({ error: "Захиалга олдсонгүй." });
 
     const workPending = "Хүлээгдэж байна";
@@ -118,7 +118,7 @@ export default async function handler(req, res) {
         .update({ unpaid_balance: amount })
         .eq("id", normalizedOrderId)
         .eq("user_id", ownerUserId);
-      if (balanceUpdateError) return res.status(500).json({ error: "Үлдэгдэл хадгалж чадсангүй: " + balanceUpdateError.message });
+      if (balanceUpdateError) return res.status(500).json({ error: "Үлдэгдлийг хадгалахад серверийн алдаа гарлаа." });
       return res.status(200).json({ success: true, message: "Төлөгдөөгүй үлдэгдэл шинэчлэгдлээ." });
     }
 
@@ -137,7 +137,7 @@ export default async function handler(req, res) {
         p_actor_user_id: user.id,
         p_entry_date: entryDate
       });
-      if (paymentError) return res.status(500).json({ error: "Үлдэгдэл төлбөрийн орлого бүртгэж чадсангүй: " + paymentError.message });
+      if (paymentError) return res.status(500).json({ error: "Үлдэгдэл төлбөрийг бүртгэхэд серверийн алдаа гарлаа." });
       return res.status(200).json({
         success: true,
         amount: Number(paymentResult?.amount || 0),
@@ -223,7 +223,7 @@ export default async function handler(req, res) {
         .eq("order_id", normalizedOrderId)
         .eq("entry_type", "income")
         .in("category", ["Урьдчилгаа орлого", "Бүтэн төлбөрийн орлого"]);
-      if (priorIncomeError) return res.status(500).json({ error: "Өмнөх орлогыг шалгаж чадсангүй: " + priorIncomeError.message });
+      if (priorIncomeError) return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шалгахад серверийн алдаа гарлаа." });
       if (!isAdmin && (priorIncomeRows || []).length > 0) {
         return res.status(409).json({ error: "Энэ захиалгад баталгаажуулах төлбөр өмнө бүртгэгдсэн байна. Давхар өөрчлөлтөөс хамгаалж, админ санхүүгийн бүртгэлийг шалгана уу." });
       }
@@ -248,7 +248,7 @@ export default async function handler(req, res) {
           .select("id")
           .single();
         if (incomeUpdateError || !updatedIncome) {
-          return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шинэчилж чадсангүй: " + (incomeUpdateError?.message || "Бүртгэл олдсонгүй.") });
+          return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шинэчилж чадсангүй. Админ шалгана уу." });
         }
         confirmationIncomeUpdatedId = updatedIncome.id;
         confirmationIncomeAlreadyRecorded = true;
@@ -258,7 +258,7 @@ export default async function handler(req, res) {
             user_id: ownerUserId, created_by: user.id, order_id: normalizedOrderId, entry_type: "income",
             amount, category, description: incomeDescription, entry_date: entryDate, payment_method: paymentMethod
           }).select("id").single();
-        if (incomeInsertError) return res.status(500).json({ error: "Орлого бүртгэж чадсангүй. Захиалгын төлөв өөрчлөгдөөгүй: " + incomeInsertError.message });
+        if (incomeInsertError) return res.status(500).json({ error: "Орлого бүртгэж чадсангүй. Захиалгын төлөв өөрчлөгдөөгүй." });
         confirmationIncomeEntryId = insertedIncome.id;
       }
 
@@ -285,7 +285,7 @@ export default async function handler(req, res) {
             .eq("id", confirmationIncomeUpdatedId)
             .eq("user_id", ownerUserId);
         }
-        return res.status(500).json({ error: "Баталгаажсан төлбөрийн мэдээллийг тооцож чадсангүй: " + confirmationRowsError.message });
+        return res.status(500).json({ error: "Баталгаажсан төлбөрийн мэдээллийг тооцоход серверийн алдаа гарлаа." });
       }
       const confirmedPaidAmount = (confirmationIncomeRows || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
       const confirmationTotalPrice = Number(order.price);
@@ -324,7 +324,7 @@ export default async function handler(req, res) {
         .eq("order_id", normalizedOrderId)
         .eq("entry_type", "income");
       if (priorIncomeRowsError) {
-        return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шалгаж чадсангүй: " + priorIncomeRowsError.message });
+        return res.status(500).json({ error: "Өмнөх орлогын бүртгэлийг шалгахад серверийн алдаа гарлаа." });
       }
       const totalReceivedBeforeCompletion = (priorIncomeRows || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
       const expectedOutstanding = Math.max(0, totalPrice - totalReceivedBeforeCompletion);
@@ -373,7 +373,7 @@ export default async function handler(req, res) {
         const { data: priorRemaining, error: priorRemainingError } = await supabase
           .from("finance_entries").select("id").eq("user_id", ownerUserId).eq("order_id", normalizedOrderId)
           .eq("entry_type", "income").eq("category", "Үлдэгдэл орлого").limit(1).maybeSingle();
-        if (priorRemainingError) return res.status(500).json({ error: "Өмнөх үлдэгдэл орлогыг шалгаж чадсангүй: " + priorRemainingError.message });
+        if (priorRemainingError) return res.status(500).json({ error: "Өмнөх үлдэгдэл орлогыг шалгахад серверийн алдаа гарлаа." });
         if (priorRemaining) {
           remainingIncomeAlreadyRecorded = true;
         } else {
@@ -384,7 +384,7 @@ export default async function handler(req, res) {
               description: "Захиалгын үлдэгдэл төлбөр: " + String(remainingIncome.description || "").slice(0, 500),
               entry_date: entryDate
             }).select("id").single();
-          if (remainingInsertError) return res.status(500).json({ error: "Үлдэгдэл орлого бүртгэж чадсангүй. Захиалгын төлөв өөрчлөгдөөгүй: " + remainingInsertError.message });
+          if (remainingInsertError) return res.status(500).json({ error: "Үлдэгдэл орлого бүртгэж чадсангүй. Захиалгын төлөв өөрчлөгдөөгүй." });
           remainingIncomeEntryId = insertedRemaining.id;
         }
       }
@@ -422,7 +422,7 @@ export default async function handler(req, res) {
       if (remainingIncomeEntryId) {
         await supabase.from("finance_entries").delete().eq("id", remainingIncomeEntryId).eq("user_id", ownerUserId);
       }
-      if (updateError) return res.status(500).json({ error: updateError.message });
+      if (updateError) return res.status(500).json({ error: "Захиалгын төлөвийг хадгалахад серверийн алдаа гарлаа." });
       return res.status(404).json({ error: "Захиалга олдсонгүй." });
     }
 
