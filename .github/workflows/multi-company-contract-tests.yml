@@ -54,6 +54,7 @@ on:
       - "docs/QPAY_STORAGE_SCHEMA_DRAFT.sql"
       - "docs/QPAY_FINANCE_BOUNDARY_DESIGN.md"
       - "docs/QPAY_ATOMIC_FINANCE_RPC_DRAFT.sql"
+      - "docs/QPAY_SERVER_API_BOUNDARY_DRAFT.md"
       - "tests/sql/*.sql"
       - "tests/sql/**/*.sql"
       - "tests/sql/*.sh"
