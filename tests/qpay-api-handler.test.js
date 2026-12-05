@@ -222,3 +222,20 @@ test("does not create invoice for unconfirmed order status", async () => {
   assert.equal(h.res.statusCode, 409);
   assert.equal(h.calls.qpay, 0);
 });
+
+
+test("admin membership without explicit owner ID is scoped to authenticated admin", async () => {
+  const h = harness({ membership: { user_id: USER, owner_user_id: null, role: "admin", can_receive_payments: false } });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 201);
+  assert.deepEqual(h.calls.orderArgs, { orderId: "42", ownerUserId: USER });
+});
+
+test("provider transport exception is treated as uncertain and never retried", async () => {
+  const h = harness({ deps: { qpayClient: { createInvoice: async () => { h.calls.qpay++; throw new Error("transport detail"); } } } });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 202);
+  assert.equal(h.res.body.reviewRequired, true);
+  assert.equal(h.calls.qpay, 1);
+  assert.equal(h.calls.review.length, 1);
+});
