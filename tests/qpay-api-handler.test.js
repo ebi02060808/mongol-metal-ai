@@ -205,7 +205,7 @@ test("marks provider timeout uncertain and never retries invoice creation", asyn
     providerResult: { ok: false, error: { code: "provider_timeout" } }
   });
   await h.handler(h.req, h.res);
-  assert.equal(h.res.statusCode, 502);
+  assert.equal(h.res.statusCode, 202);
   assert.equal(h.res.body.reviewRequired, true);
   assert.equal(h.calls.qpay, 1);
   assert.equal(h.calls.review[0].reasonCode, "provider_timeout_uncertain");
@@ -225,7 +225,7 @@ test("does not create invoice for unconfirmed order status", async () => {
 
 
 test("admin membership without explicit owner ID is scoped to authenticated admin", async () => {
-  const h = harness({ membership: { user_id: USER, owner_user_id: null, role: "admin", can_receive_payments: false } });
+  const h = harness({ membership: { user_id: USER, owner_user_id: null, role: "admin", can_receive_payments: false }, order: { id: "42", ownerUserId: USER, status: "Баталгаажсан", assignedTo: null, outstandingAmountMnt: 900000 } });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 201);
   assert.deepEqual(h.calls.orderArgs, { orderId: "42", ownerUserId: USER });
