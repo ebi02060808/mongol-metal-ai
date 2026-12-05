@@ -35,3 +35,8 @@
 - Before go-live, test atomic idempotency against the actual schema and concurrent requests; confirm completed-order balance semantics; implement reconciliation for uncertain provider timeouts; and review callback/payment-verification/atomic finance flow.
 
 Supabase reference: https://supabase.com/docs/reference/javascript/auth-getuser
+## Concurrency test scope and remaining balance reservation
+
+The Node concurrency test uses an in-memory fake intent store to exercise two simultaneous identical requests through the handler. It proves only that the handler delegates duplicate suppression to the store contract and that the second request does not call the provider. It is not a substitute for a database uniqueness constraint or a multi-process PostgreSQL race test.
+
+Different idempotency keys for the same order are a separate case. The handler's balance read is not itself a reservation. The eventual production adapter must decide whether outstanding balance is reserved for open invoices (with expiry/cancel release) or whether multiple invoices may be issued while the final verified-payment RPC strictly prevents overpayment and routes excess payment to review. This policy must be settled and tested against the actual storage schema before enabling QPay.
