@@ -31,10 +31,10 @@ CI workflows use disposable PostgreSQL databases and synthetic data. They do not
 ## Production release blockers / decisions still needed
 
 ### A. Reproducible dependencies and build
-- `package-lock.json` is still not present in the branch.
-- Direct dependencies in `package.json` are now exact pins (`@supabase/supabase-js@2.120.0`, `jspdf@4.2.1`), but without a lockfile transitive dependency resolution is not fully reproducible.
+- `package-lock.json` is now committed (lockfile v3, 33 package entries) and was generated from the npm registry in GitHub Actions. CI runs `npm ci` against it and checks the direct dependency pins.
+- Direct dependencies are exact pins: `@supabase/supabase-js@2.120.0` and `jspdf@4.2.1`.
 - The deployed application is a static HTML dashboard plus serverless API routes, so a conventional framework build is not currently defined.
-- The Supabase browser CDN reference is pinned to `@supabase/supabase-js@2.120.0`.
+- The browser CDN references for Supabase and jsPDF are pinned to those same exact versions.
 
 ### B. Browser security hardening
 - The dashboard currently contains one large inline script, many inline event handlers (about 90 occurrences in the inspected HTML), and multiple dynamic `innerHTML` assignments (about 31 occurrences).
@@ -95,7 +95,7 @@ The latest source/test commit `170c6efaf51983e19065da795730bee6d72a9216` passed 
 
 ## Branch integration / deployment target
 
-A Git comparison against `main` reported the working branch as **diverged**: at the latest comparison on 2026-12-06, `messenger-webhook-event-contracts` was 398 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
+A Git comparison against `main` reported the working branch as **diverged**: at the latest comparison on 2026-12-06, `messenger-webhook-event-contracts` was 412 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
 
 This is **not** a fast-forward-ready production branch. Do not point the production Vercel deployment at this branch or merge it into `main` blindly. Before production release:
 1. Confirm which Git branch is currently configured as Vercel Production Branch.
@@ -109,12 +109,26 @@ No merge, rebase, production branch setting, or deployment was performed.
 
 ## Verification update — 2026-12-06 follow-up
 
-- The latest completed workflow **#186** on commit `170c6efaf51983e19065da795730bee6d72a9216` completed successfully: both Node and isolated PostgreSQL jobs passed; Node reported **357/357 tests passing**.
-- The Node job's production dependency audit reported **0 vulnerabilities** for the resolved dependency tree. This does not replace committing a lockfile.
+- The latest completed verification workflow **#196** completed successfully after regenerating the lockfile: both Node and isolated PostgreSQL jobs passed; Node reported **358/358 tests passing**.
+- Workflow #196 ran `npm install --package-lock-only`, `npm ci`, dependency tree validation, production dependency audit, syntax checks, and all Node contract/security tests. The generated lockfile was committed by the workflow bot to this working branch.
+- The Node job's production dependency audit reported **0 vulnerabilities** for the resolved dependency tree.
 - The branch-head commit at the time of the release-gate review had Vercel status checks marked failed with the provider message **"Deployment rate limited — retry in 24 hours."** This is a deployment-provider quota status, not a Node/PostgreSQL CI failure. Preview/production response behavior remains unverified.
-- A follow-up change added `Strict-Transport-Security: max-age=31536000` to `vercel.json` and a static assertion. Workflow **#187** for commit `8fd5394285e05e5f437b676468fb4c1780b266ee` completed successfully: Node tests **357/357 passed**, and the isolated PostgreSQL rehearsal job passed. This verifies the config assertion in CI, not the actual deployed response header.
+- A follow-up change added `Strict-Transport-Security: max-age=31536000` to `vercel.json` and a static assertion. Workflow **#187** completed successfully: Node tests **357/357 passed**, and the isolated PostgreSQL rehearsal job passed. This verifies the config assertion in CI, not the actual deployed response header.
+- The dashboard's browser jsPDF fallback URLs were updated from `2.5.2` to pinned `4.2.1`, matching the server dependency. Workflow **#191** passed the corrected browser dependency test.
 - A source scan found 31 `innerHTML` assignments, 92 inline event-handler attributes, and 0 direct `eval` / `new Function` / `document.write` sinks. Several data-driven render paths visibly use `escapeHTML`, but a complete context-by-context XSS review is still open. These counts are source-scan observations, not proof of safety.
 - The webhook request reader enforces a 1 MiB body cap and validates raw bytes before JSON parsing. A shared rate-limiting layer for the API route set was not found in this review.
 - The GitHub branch endpoint reports the working branch as unprotected. The linked integration cannot read the branch-protection details (permission denied), so required-status protection has not been verified or enabled.
 
 **Current decision remains NO-GO for production.** Do not merge or deploy the diverged branch. Vercel rate limiting, branch integration, lockfile reproducibility, XSS/CSP, API rate limits, Auth leaked-password protection, and real-device acceptance remain release gates.
+
+
+## Verification update — dependency lockfile and jsPDF alignment
+
+- Committed `package-lock.json` (lockfileVersion 3) on the working branch. It contains 33 package entries and matches the exact root dependencies.
+- Workflow **#196** regenerated the lockfile from scratch using the npm registry, ran `npm ci`, checked dependency resolution and `npm audit --omit=dev`, and passed both Node and isolated PostgreSQL jobs.
+- The Node test suite reported **358 passed, 0 failed**; production dependency audit reported **0 vulnerabilities**.
+- The browser jsPDF fallback now uses pinned `4.2.1`, consistent with the server package dependency. No production deploy was performed.
+- The current branch-head Vercel status checks still report **Deployment rate limited — retry in 24 hours**. Preview behavior and actual response headers therefore remain unverified.
+- The working branch remains diverged from `main` (**412 ahead / 2 behind** at the latest comparison). It must not be merged or deployed blindly.
+
+**Release decision remains NO-GO.** Remaining blockers include full context-sensitive XSS review, a compatible CSP strategy, shared/distributed API rate limiting, Supabase leaked-password protection, branch integration and review, Vercel Preview verification, and real-device acceptance. No production data, Auth settings, payments, credentials, or deployment were changed.
