@@ -239,3 +239,47 @@ test("provider transport exception is treated as uncertain and never retried", a
   assert.equal(h.calls.qpay, 1);
   assert.equal(h.calls.review.length, 1);
 });
+
+
+test("two simultaneous identical requests create only one provider invoice", async () => {
+  const h = harness();
+  const secondRes = {
+    statusCode: null, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  const results = await Promise.all([
+    h.handler(h.req, h.res),
+    h.handler(h.req, secondRes)
+  ]);
+  assert.equal(h.calls.create, 2);
+  assert.equal(h.calls.qpay, 1);
+  assert.equal(h.calls.save, 1);
+  assert.deepEqual([h.res.statusCode, secondRes.statusCode].sort(), [201, 409]);
+  assert.equal(results.length, 2);
+});
+
+test("simultaneous same request never exposes provider transport errors", async () => {
+  const h = harness({
+    deps: {
+      qpayClient: {
+        async createInvoice() {
+          h.calls.qpay++;
+          await new Promise(resolve => setTimeout(resolve, 10));
+          throw new Error("private provider transport detail");
+        }
+      }
+    }
+  });
+  const secondRes = {
+    statusCode: null, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  await Promise.all([h.handler(h.req, h.res), h.handler(h.req, secondRes)]);
+  assert.equal(h.calls.qpay, 1);
+  assert.equal(h.calls.review.length, 1);
+  assert.equal(h.res.statusCode, 202);
+  assert.equal(secondRes.statusCode, 409);
+  assert.equal(JSON.stringify([h.res.body, secondRes.body]).includes("private provider transport detail"), false);
+});
