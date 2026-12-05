@@ -31,15 +31,16 @@ CI workflows use disposable PostgreSQL databases and synthetic data. They do not
 ## Production release blockers / decisions still needed
 
 ### A. Reproducible dependencies and build
-- `package-lock.json` was not found in the branch.
-- `package.json` has ranged dependencies (including `@supabase/supabase-js`) and no build/test scripts. The deployed application is a static HTML dashboard plus serverless API routes, so a conventional framework build is not currently defined.
-- The Supabase browser CDN reference is `@supabase/supabase-js@2`, which does not pin a patch/minor version. Pin and verify an exact version, then commit a reproducible lockfile before release.
+- `package-lock.json` is still not present in the branch.
+- Direct dependencies in `package.json` are now exact pins (`@supabase/supabase-js@2.120.0`, `jspdf@4.2.1`), but without a lockfile transitive dependency resolution is not fully reproducible.
+- The deployed application is a static HTML dashboard plus serverless API routes, so a conventional framework build is not currently defined.
+- The Supabase browser CDN reference is pinned to `@supabase/supabase-js@2.120.0`.
 
 ### B. Browser security hardening
 - The dashboard currently contains one large inline script, many inline event handlers (about 90 occurrences in the inspected HTML), and multiple dynamic `innerHTML` assignments (about 31 occurrences).
 - An `escapeHTML` helper exists and is used in several dynamic render paths, but a complete context-by-context XSS review is still required. Do not treat the helper's existence as proof every dynamic insertion is safe.
 - A strict Content Security Policy is not configured. A strict policy would break existing inline scripts and inline event handlers unless they are refactored or safely nonce/hash-managed. Do not add a speculative CSP header that could disable the dashboard.
-- The new baseline response headers are committed and covered by a static config test; verify the actual response headers after a preview deployment before production.
+- The baseline response headers are committed and covered by a static config test. HSTS (`max-age=31536000`) was added on 2026-12-06 with a regression assertion; the follow-up CI run is pending. Verify actual response headers after a preview deployment before production.
 
 ### C. API resilience and abuse controls
 - The reviewed API routes authenticate requests and use server-side Supabase access, but no shared API rate-limiting layer was found in the inspected route set.
@@ -94,7 +95,7 @@ The latest source/test commit `170c6efaf51983e19065da795730bee6d72a9216` passed 
 
 ## Branch integration / deployment target
 
-A Git comparison against `main` reported the working branch as **diverged**: at the time of comparison, `messenger-webhook-event-contracts` was 397 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
+A Git comparison against `main` reported the working branch as **diverged**: at the latest comparison on 2026-12-06, `messenger-webhook-event-contracts` was 398 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
 
 This is **not** a fast-forward-ready production branch. Do not point the production Vercel deployment at this branch or merge it into `main` blindly. Before production release:
 1. Confirm which Git branch is currently configured as Vercel Production Branch.
@@ -104,3 +105,16 @@ This is **not** a fast-forward-ready production branch. Do not point the product
 5. Deploy that exact reviewed commit to Vercel Preview first; verify it before any production promotion.
 
 No merge, rebase, production branch setting, or deployment was performed.
+
+
+## Verification update — 2026-12-06 follow-up
+
+- The latest completed workflow **#186** on commit `170c6efaf51983e19065da795730bee6d72a9216` completed successfully: both Node and isolated PostgreSQL jobs passed; Node reported **357/357 tests passing**.
+- The Node job's production dependency audit reported **0 vulnerabilities** for the resolved dependency tree. This does not replace committing a lockfile.
+- The branch-head commit at the time of the release-gate review had Vercel status checks marked failed with the provider message **"Deployment rate limited — retry in 24 hours."** This is a deployment-provider quota status, not a Node/PostgreSQL CI failure. Preview/production response behavior remains unverified.
+- A follow-up change added `Strict-Transport-Security: max-age=31536000` to `vercel.json` and a static assertion. Workflow **#187** for commit `8fd5394285e05e5f437b676468fb4c1780b266ee` was still running when this update was prepared; do not mark the HSTS change verified until both jobs finish green.
+- A source scan found 31 `innerHTML` assignments, 92 inline event-handler attributes, and 0 direct `eval` / `new Function` / `document.write` sinks. Several data-driven render paths visibly use `escapeHTML`, but a complete context-by-context XSS review is still open. These counts are source-scan observations, not proof of safety.
+- The webhook request reader enforces a 1 MiB body cap and validates raw bytes before JSON parsing. A shared rate-limiting layer for the API route set was not found in this review.
+- The GitHub branch endpoint reports the working branch as unprotected. The linked integration cannot read the branch-protection details (permission denied), so required-status protection has not been verified or enabled.
+
+**Current decision remains NO-GO for production.** Do not merge or deploy the diverged branch. Vercel rate limiting, branch integration, lockfile reproducibility, XSS/CSP, API rate limits, Auth leaked-password protection, and real-device acceptance remain release gates.
