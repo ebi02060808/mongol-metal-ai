@@ -293,7 +293,7 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("send-quote-pdf error:", error.message);
     return res.status(500).json({
-      error: error.message || "PDF илгээхэд серверийн алдаа гарлаа.",
+      error: "PDF илгээхэд серверийн алдаа гарлаа. Дахин оролдоно уу.",
       orderId: createdOrderId
     });
   }
