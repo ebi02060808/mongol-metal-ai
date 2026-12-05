@@ -18,8 +18,8 @@ test("dashboard does not ship server-side Supabase secrets to browsers", () => {
   assert.match(html, /supabase-js@2\.120\.0/);
   assert.equal(packageJson.dependencies["@supabase/supabase-js"], "2.120.0");
   assert.equal(packageJson.dependencies.jspdf, "4.2.1");
-  assert.match(html, /jspdf@4\\.2\\.1\\/dist\\/jspdf\\.umd\\.min\\.js/);
-  assert.doesNotMatch(html, /jspdf@2\\.5\\.2/);
+  assert.ok(html.includes("jspdf@4.2.1/dist/jspdf.umd.min.js"));
+  assert.ok(!html.includes("jspdf@2.5.2"));
 });
 
 test("dashboard uses the official patched SheetJS browser release", () => {
