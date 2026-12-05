@@ -138,6 +138,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/qpay-finance-boundary-rehearsal.sql
+      - name: Compile and run isolated QPay atomic RPC draft rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/qpay-atomic-rpc-rehearsal.sql
 
 # Outbox SQL rehearsal is included through the tests/sql/**/*.sql path filter.
 # The outbox SQL rehearsal covers expired-lease recovery and stale-token fencing.
