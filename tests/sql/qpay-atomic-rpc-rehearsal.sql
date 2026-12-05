@@ -1,4 +1,4 @@
--- SYNTHETIC ONLY. Runs in an isolated CI PostgreSQL database and rolls back.
+-- SYNTHETIC ONLY. Isolated database is provisioned by CI for this script. Runs in an isolated CI PostgreSQL database and rolls back.
 -- This compiles and exercises the QPay RPC draft against a minimal schema
 -- matching the live columns used by the function. It does not connect to Supabase.
 
