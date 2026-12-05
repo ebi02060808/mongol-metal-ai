@@ -1,5 +1,8 @@
 name: Multi-company contract tests
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
@@ -80,6 +83,15 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-fund
       - name: Install exact locked dependencies
         run: npm ci --ignore-scripts --no-fund
+      - name: Commit generated lockfile to this working branch
+        run: |
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build: sync reproducible npm lockfile [skip ci]"
+            git push
+          fi
       - name: Upload generated dependency lockfile for review
         uses: actions/upload-artifact@v4
         with:
