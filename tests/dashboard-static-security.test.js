@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("../dashboard.html", import.meta.url), "utf8");
+const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 test("dashboard has a mobile viewport and supports narrow screens", () => {
   assert.match(html, /<meta[^>]+name=["']viewport["'][^>]+content=["'][^"']*width=device-width/i);
@@ -14,6 +15,9 @@ test("dashboard has a mobile viewport and supports narrow screens", () => {
 test("dashboard does not ship server-side Supabase secrets to browsers", () => {
   assert.doesNotMatch(html, /SUPABASE_SECRET_KEY|service_role/i);
   assert.match(html, /supabaseClient\.auth\.getSession/);
+  assert.match(html, /supabase-js@2\.120\.0/);
+  assert.equal(packageJson.dependencies["@supabase/supabase-js"], "2.120.0");
+  assert.equal(packageJson.dependencies.jspdf, "4.2.1");
 });
 
 test("dashboard uses the official patched SheetJS browser release", () => {
