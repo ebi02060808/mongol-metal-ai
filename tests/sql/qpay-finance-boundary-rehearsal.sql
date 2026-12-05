@@ -248,7 +248,7 @@ insert into qpay_finance(user_id,order_id,entry_type,amount,category,payment_met
 values('00000000-0000-4000-8000-000000000001',101,'income',100000,'Урьдчилгаа орлого','Бэлэн','2026-12-01'),
 ('00000000-0000-4000-8000-000000000001',303,'income',30000,'Урьдчилгаа орлого','Банк','2026-12-01');
 
-insert into qpay_intents values
+insert into qpay_intents(id,owner_user_id,actor_user_id,order_id,qpay_invoice_id,amount_mnt,currency,status,verified_payment_id,paid_amount_mnt,verified_payment_date,result) values
 ('00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-101',200000,'MNT','pending',null,null,null,null),
 ('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-102',200000,'MNT','pending',null,null,null,null),
 ('00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',202,'invoice-202',120000,'MNT','pending',null,null,null,null),
