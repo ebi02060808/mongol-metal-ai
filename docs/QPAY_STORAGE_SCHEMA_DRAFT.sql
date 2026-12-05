@@ -9,6 +9,7 @@ create table if not exists public.qpay_invoice_intents (
   order_id bigint not null references public.orders(id),
   actor_user_id uuid not null references auth.users(id),
   request_id uuid not null,
+  payload_fingerprint text not null,
   sender_invoice_no text not null,
   qpay_invoice_id text,
   amount_mnt bigint not null check (amount_mnt > 0),
@@ -18,6 +19,8 @@ create table if not exists public.qpay_invoice_intents (
   expires_at timestamptz,
   verified_payment_id text,
   paid_amount_mnt bigint check (paid_amount_mnt is null or paid_amount_mnt > 0),
+  verified_payment_date date,
+  payment_result jsonb,
   review_reason_code text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -62,5 +65,6 @@ create unique index if not exists qpay_callback_receipts_payment_uidx
 -- * Keep tables inaccessible to anon/authenticated browser roles.
 -- * Use a narrowly scoped server-only service path after explicit actor/owner checks.
 -- * Do not add broad grants or client-side RLS policies as a shortcut.
+-- * Store the canonical request fingerprint and original verified payment result for safe replay.
 -- * Payment verification and finance/order/history writes must be one atomic DB operation.
 -- * Confirm whether gen_random_uuid() and referenced column types match the deployed project.
