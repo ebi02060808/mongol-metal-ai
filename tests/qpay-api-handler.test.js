@@ -21,20 +21,32 @@ function harness(overrides = {}) {
     assignedTo: null,
     outstandingAmountMnt: 900000
   };
-  let savedIntent = null;
+  const savedIntents = new Map();
   const intentStore = {
-    async createOrGet(intent) {
+    async createOrGetWithReservation(intent, orderForReservation) {
       calls.create++;
-      if (savedIntent) {
-        return { ok: true, created: false, intent: structuredClone(savedIntent) };
+      const key = intent.requestId;
+      const existing = savedIntents.get(key);
+      if (existing) {
+        const same = existing.orderId === intent.orderId && existing.amountMnt === intent.amountMnt;
+        return same
+          ? { ok: true, created: false, intent: structuredClone(existing) }
+          : { ok: false, reason: "idempotency_conflict" };
       }
-      savedIntent = { ...intent, status: "creating", qpayInvoiceId: null };
-      return { ok: true, created: true, intent: structuredClone(savedIntent) };
+      const reserved = [...savedIntents.values()]
+        .filter(item => item.orderId === intent.orderId && ["creating", "pending", "review_required"].includes(item.status))
+        .reduce((sum, item) => sum + item.amountMnt, 0);
+      if (intent.amountMnt > orderForReservation.outstandingAmountMnt - reserved) {
+        return { ok: false, reason: "insufficient_available_balance" };
+      }
+      const created = { ...intent, status: "creating", qpayInvoiceId: null };
+      savedIntents.set(key, created);
+      return { ok: true, created: true, intent: structuredClone(created) };
     },
     async saveInvoice(requestId, invoice) {
       calls.save++;
-      savedIntent = {
-        ...savedIntent,
+      const savedIntent = {
+        ...savedIntents.get(requestId),
         status: "pending",
         qpayInvoiceId: invoice.invoiceId,
         qrText: invoice.qrText,
@@ -42,11 +54,13 @@ function harness(overrides = {}) {
         shortUrl: invoice.shortUrl,
         urls: invoice.urls
       };
+      savedIntents.set(requestId, savedIntent);
       return { ok: true, intent: structuredClone(savedIntent) };
     },
     async markReviewRequired(requestId, reasonCode) {
       calls.review.push({ requestId, reasonCode });
-      if (savedIntent) savedIntent = { ...savedIntent, status: "review_required" };
+      const savedIntent = savedIntents.get(requestId);
+      if (savedIntent) savedIntents.set(requestId, { ...savedIntent, status: "review_required" });
       return { ok: true };
     }
   };
@@ -169,7 +183,7 @@ test("rejects an invoice amount above server-calculated outstanding balance", as
   });
   await h.handler(h.req, h.res);
   assert.equal(h.res.statusCode, 409);
-  assert.equal(h.calls.create, 0);
+  assert.equal(h.calls.create, 1);
   assert.equal(h.calls.qpay, 0);
 });
 
@@ -257,6 +271,32 @@ test("two simultaneous identical requests create only one provider invoice", asy
   assert.equal(h.calls.save, 1);
   assert.deepEqual([h.res.statusCode, secondRes.statusCode].sort(), [201, 409]);
   assert.equal(results.length, 2);
+});
+
+
+test("different request IDs cannot reserve more than one order's remaining balance", async () => {
+  const h = harness({
+    order: {
+      id: "42", ownerUserId: OWNER, status: "Баталгаажсан",
+      assignedTo: null, outstandingAmountMnt: 300000
+    }
+  });
+  h.req.body.amountMnt = 200000;
+  const secondReq = structuredClone(h.req);
+  secondReq.body.requestId = "44444444-4444-4444-8444-444444444444";
+  const secondRes = {
+    statusCode: null, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  await Promise.all([
+    h.handler(h.req, h.res),
+    h.handler(secondReq, secondRes)
+  ]);
+  assert.equal(h.calls.qpay, 1);
+  assert.deepEqual([h.res.statusCode, secondRes.statusCode].sort(), [201, 409]);
+  const rejected = h.res.statusCode === 409 ? h.res : secondRes;
+  assert.match(rejected.body.error, /үлдэгдэл хүрэлцэхгүй/);
 });
 
 test("simultaneous same request never exposes provider transport errors", async () => {
