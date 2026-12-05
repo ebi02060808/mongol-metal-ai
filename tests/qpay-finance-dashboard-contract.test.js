@@ -10,6 +10,9 @@ test("QPay finance rehearsal mirrors the live income uniqueness rule", async () 
   assert.ok(sql.includes("QPay урьдчилгаа орлого"));
   assert.ok(sql.includes("QPay бүтэн төлбөрийн орлого"));
   assert.ok(sql.includes("verified_payment_id text unique"));
+  assert.ok(sql.includes("entry_date date not null"));
+  assert.ok(sql.includes("payment_method text not null"));
+  assert.ok(sql.includes("p_verified_payment_date date"));
   assert.ok(sql.toLowerCase().includes("for update"));
   assert.ok(sql.trimEnd().endsWith("rollback;"));
   assert.equal(sql.includes("create table public."), false);
