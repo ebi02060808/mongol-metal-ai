@@ -90,3 +90,17 @@ The latest source/test commit `170c6efaf51983e19065da795730bee6d72a9216` passed 
 - Direct dependency versions are now exact pins in `package.json`, and the browser Supabase CDN reference is pinned to `2.120.0`.
 
 **Still open:** no committed `package-lock.json`; browser XSS/CSP review; API rate limiting; Auth leaked-password protection; real-device acceptance; preview deployment header verification; QPay production wiring. These remain release gates.
+
+
+## Branch integration / deployment target
+
+A Git comparison against `main` reported the working branch as **diverged**: at the time of comparison, `messenger-webhook-event-contracts` was 397 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
+
+This is **not** a fast-forward-ready production branch. Do not point the production Vercel deployment at this branch or merge it into `main` blindly. Before production release:
+1. Confirm which Git branch is currently configured as Vercel Production Branch.
+2. Review the full branch diff and identify which changes belong in the intended release.
+3. Reconcile the two main-side commits and any conflicting documentation.
+4. Run the complete CI suite on the exact final merge commit.
+5. Deploy that exact reviewed commit to Vercel Preview first; verify it before any production promotion.
+
+No merge, rebase, production branch setting, or deployment was performed.
