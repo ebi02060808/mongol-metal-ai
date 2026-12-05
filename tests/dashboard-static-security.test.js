@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const html = readFileSync(new URL("../dashboard.html", import.meta.url), "utf8");
 const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const packageLock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
 
 test("dashboard has a mobile viewport and supports narrow screens", () => {
   assert.match(html, /<meta[^>]+name=["']viewport["'][^>]+content=["'][^"']*width=device-width/i);
@@ -20,6 +21,14 @@ test("dashboard does not ship server-side Supabase secrets to browsers", () => {
   assert.equal(packageJson.dependencies.jspdf, "4.2.1");
   assert.ok(html.includes("jspdf@4.2.1/dist/jspdf.umd.min.js"));
   assert.ok(!html.includes("jspdf@2.5.2"));
+});
+
+test("dependency lockfile matches exact direct dependency pins", () => {
+  assert.equal(packageLock.lockfileVersion, 3);
+  assert.equal(packageLock.packages[""].dependencies["@supabase/supabase-js"], packageJson.dependencies["@supabase/supabase-js"]);
+  assert.equal(packageLock.packages[""].dependencies.jspdf, packageJson.dependencies.jspdf);
+  assert.equal(packageLock.packages["node_modules/@supabase/supabase-js"].version, packageJson.dependencies["@supabase/supabase-js"]);
+  assert.equal(packageLock.packages["node_modules/jspdf"].version, packageJson.dependencies.jspdf);
 });
 
 test("dashboard uses the official patched SheetJS browser release", () => {
