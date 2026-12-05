@@ -110,13 +110,13 @@ begin
    where user_id=p_actor_user_id and owner_user_id=p_owner_user_id;
   if not found then raise exception 'actor_not_in_owner_scope'; end if;
 
-  if v_intent.qpay_invoice_id <> p_invoice_id then
+  if v_intent.qpay_invoice_id is distinct from p_invoice_id then
     update pg_temp.qpay_intents set status='review_required' where id=p_intent_id;
     return jsonb_build_object('status','review_required','reason','invoice_mismatch');
   end if;
 
-  if p_verified_currency <> 'MNT'
-     or v_intent.currency <> 'MNT'
+  if p_verified_currency is distinct from 'MNT'
+     or v_intent.currency is distinct from 'MNT'
      or p_verified_amount is distinct from v_intent.amount_mnt
      or p_verified_payment_id is null
      or btrim(p_verified_payment_id)='' then
@@ -243,7 +243,7 @@ insert into qpay_intents values
 ('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-102',200000,'MNT','pending',null,null,null),
 ('00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',202,'invoice-202',120000,'MNT','pending',null,null,null),
 ('00000000-0000-4000-8000-000000000203','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',202,'invoice-203',180000,'MNT','pending',null,null,null),
-('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000011',303,'invoice-303',50000,'MNT','pending',null,null,null);
+('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',303,'invoice-303',50000,'MNT','pending',null,null,null);
 
 -- Active order: first QPay installment is kept separate from the manual row.
 select pg_temp.apply_verified_qpay_payment(
