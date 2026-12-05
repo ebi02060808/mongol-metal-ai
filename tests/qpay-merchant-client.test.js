@@ -21,6 +21,10 @@ function tokenPayload(expiresIn = 1800000000, accessToken = "token-1") {
   return { access_token: accessToken, expires_in: expiresIn };
 }
 
+function invoiceResponse(id = "qpay-invoice-1") {
+  return { invoice_id: id, qr_text: "qr" };
+}
+
 test("requires an explicitly injected transport and allowlisted QPay host", () => {
   assert.equal(createQPayMerchantClient({
     ...baseConfig, fetchImpl: undefined
@@ -33,23 +37,27 @@ test("requires an explicitly injected transport and allowlisted QPay host", () =
   }).error.code, "invalid_base_url");
 });
 
-test("obtains token using Basic auth and reuses it while valid", async () => {
+test("obtains token using Basic auth, reuses it, and never returns it to caller", async () => {
   const calls = [];
   const client = createQPayMerchantClient({
     ...baseConfig,
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
-      return response(tokenPayload());
+      return url.endsWith("/v2/auth/token")
+        ? response(tokenPayload())
+        : response(invoiceResponse(`invoice-${calls.length}`));
     }
   });
-  const first = await client.getAccessToken();
-  const second = await client.getAccessToken();
-  assert.equal(first.accessToken, "token-1");
-  assert.equal(second.accessToken, "token-1");
-  assert.equal(calls.length, 1);
+  const first = await client.createInvoice({ invoice_code: "MM", amount: 1 });
+  const second = await client.createInvoice({ invoice_code: "MM", amount: 1 });
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(calls.filter(x => x.url.endsWith("/v2/auth/token")).length, 1);
   assert.equal(calls[0].url, "https://merchant-sandbox.qpay.mn/v2/auth/token");
   assert.equal(calls[0].options.headers.Authorization,
     `Basic ${Buffer.from("test-client:test-secret").toString("base64")}`);
+  assert.equal(calls[1].options.headers.Authorization, "Bearer token-1");
+  assert.equal(JSON.stringify(first).includes("token-1"), false);
 });
 
 test("refreshes expired and near-expiry tokens by requesting a new token", async () => {
@@ -59,37 +67,39 @@ test("refreshes expired and near-expiry tokens by requesting a new token", async
     ...baseConfig,
     now: () => now,
     refreshSkewSeconds: 60,
-    fetchImpl: async () => response(tokenPayload(
-      Math.floor(now / 1000) + 30, `token-${++tokenNumber}`
-    ))
+    fetchImpl: async url => url.endsWith("/v2/auth/token")
+      ? response(tokenPayload(Math.floor(now / 1000) + 30, `token-${++tokenNumber}`))
+      : response(invoiceResponse())
   });
-  const first = await client.getAccessToken();
-  assert.equal(first.accessToken, "token-1");
+  await client.createInvoice({ invoice_code: "MM" });
   now += 1000;
-  const second = await client.getAccessToken();
-  assert.equal(second.accessToken, "token-2");
+  await client.createInvoice({ invoice_code: "MM" });
   assert.equal(tokenNumber, 2);
 });
 
 test("coalesces simultaneous token requests into one provider request", async () => {
-  let calls = 0;
+  let tokenCalls = 0;
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   const client = createQPayMerchantClient({
     ...baseConfig,
-    fetchImpl: async () => {
-      calls += 1;
-      await gate;
-      return response(tokenPayload());
+    fetchImpl: async url => {
+      if (url.endsWith("/v2/auth/token")) {
+        tokenCalls += 1;
+        await gate;
+        return response(tokenPayload());
+      }
+      return response(invoiceResponse());
     }
   });
-  const first = client.getAccessToken();
-  const second = client.getAccessToken();
+  const first = client.createInvoice({ invoice_code: "MM", sender_invoice_no: "A" });
+  const second = client.createInvoice({ invoice_code: "MM", sender_invoice_no: "B" });
   await Promise.resolve();
   release();
   const [a, b] = await Promise.all([first, second]);
-  assert.equal(calls, 1);
-  assert.equal(a.accessToken, b.accessToken);
+  assert.equal(tokenCalls, 1);
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
 });
 
 test("creates invoice with bearer token and normalizes QR response", async () => {
@@ -138,7 +148,7 @@ test("checks payment using bearer token and exact payment matching", async () =>
   assert.equal(result.payments[0].paymentId, "pay-1");
 });
 
-test("does not retry invoice POST on provider authorization or server error", async () => {
+test("does not retry invoice POST on provider server error", async () => {
   let calls = 0;
   const client = createQPayMerchantClient({
     ...baseConfig,
@@ -165,7 +175,7 @@ test("returns safe timeout and invalid JSON errors without provider body leakage
       throw error;
     }
   });
-  const timeout = await timeoutClient.getAccessToken();
+  const timeout = await timeoutClient.createInvoice({ invoice_code: "MM" });
   assert.equal(timeout.error.code, "provider_timeout");
   assert.equal(JSON.stringify(timeout).includes("secret-bearing"), false);
 
@@ -173,19 +183,6 @@ test("returns safe timeout and invalid JSON errors without provider body leakage
     ...baseConfig,
     fetchImpl: async () => ({ ok: true, status: 200, async json() { throw new Error("raw"); } })
   });
-  assert.equal((await jsonClient.getAccessToken()).error.code, "provider_invalid_json");
-});
-
-test("does not expose token or reuse it after explicit cache clear", async () => {
-  let tokenNumber = 0;
-  const client = createQPayMerchantClient({
-    ...baseConfig,
-    fetchImpl: async () => response(tokenPayload(1800000000, `token-${++tokenNumber}`))
-  });
-  const first = await client.getAccessToken();
-  assert.equal(first.accessToken, "token-1");
-  client.clearTokenCache();
-  const second = await client.getAccessToken();
-  assert.equal(second.accessToken, "token-2");
-  assert.equal(JSON.stringify({ ok: true }).includes("token-"), false);
+  assert.equal((await jsonClient.createInvoice({ invoice_code: "MM" })).error.code,
+    "provider_invalid_json");
 });
