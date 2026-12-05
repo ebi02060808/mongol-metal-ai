@@ -129,7 +129,7 @@ wait "$pid_a"
 wait "$pid_b"
 
 "${PSQL[@]}" <<'SQL'
-do $
+do $qpay_check$
 begin
   if (select paid_mnt from qpay_concurrency_rehearsal.order_balance where id=1) <> 200000 then
     raise exception 'concurrent distinct installments overpaid or undercounted the order';
@@ -143,7 +143,7 @@ begin
   if (select count(*) from qpay_concurrency_rehearsal.installment_intent where status='pending') <> 1 then
     raise exception 'the over-balance invoice should remain pending for review';
   end if;
-end $;
+end $qpay_check$;
 SQL
 
 echo "QPay concurrent distinct-installment balance guard rehearsal passed."
