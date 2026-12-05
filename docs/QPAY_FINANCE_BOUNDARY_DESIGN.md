@@ -6,7 +6,7 @@
 ## Live-schema facts reviewed read-only
 
 - `orders.id` and `finance_entries.order_id` are bigint; monetary columns are numeric.
-- `orders.price` is the order total. `orders.unpaid_balance` is documented as a manually entered receivable, not a general payment ledger.
+- `orders.price` is the order total. The column comment describes `orders.unpaid_balance` as a manually entered receivable, but the current manual payment RPC also recalculates it for active orders; completed-order payments use it as the receivable balance.
 - `finance_entries` already has `payment_method`; use the literal `QPay` for QPay-sourced rows.
 - **Critical uniqueness rule:** live partial unique index `finance_entries_one_income_per_order` enforces one income row per `(user_id, order_id, category)` regardless of `payment_method`. A QPay row cannot reuse the manual category while remaining a separate row.
 - `order_history.event_type` permits `payment_received`.
@@ -25,7 +25,7 @@ The RPC must **not** accept a browser/callback claim as proof of payment. The ca
 
 Within one database transaction:
 
-1. Lock the matching `qpay_invoice_intents` row with `FOR UPDATE`; validate owner, order, actor, pending/reviewable state, invoice reference, currency MNT, exact amount, and unique provider payment ID.
+1. Lock the matching `qpay_invoice_intents` row with `FOR UPDATE`; validate owner, order, actor, pending state, invoice reference, currency MNT, exact amount, and unique provider payment ID.
 2. Lock the matching `orders` row with `FOR UPDATE`. This serializes different QPay invoices for the same order.
 3. Recalculate the outstanding amount at commit time:
    - Non-completed order: `orders.price - SUM(all existing income finance_entries)`, consistent with the current manual payment guard.
@@ -49,8 +49,8 @@ The four dashboard KPI calculations must aggregate these pairs: manual + QPay ad
 - The live schema stores MNT money as `numeric`, not bigint. Do not cast to JS float; parse and compare integer MNT amounts or exact decimal strings, then pass a numeric-safe value.
 - Dashboard inspection confirmed category KPI cards use exact category names, while payment-method breakdown groups by `payment_method`. Because the live unique index blocks same-category manual and QPay rows, QPay must use QPay-prefixed categories. Update the four KPI calculations to combine each manual category with its QPay-prefixed counterpart; do not add QPay-only categories to the manual-entry dropdown. Payment-method breakdown will identify QPay separately.
 - Employee permission should be validated server-side using existing `can_receive_payments` and assignment rules; admin path should validate company ownership and admin role.
-- The existing RPCs have different security/search_path/grant characteristics. New function should use least privilege, explicit grants only, fixed safe search_path, and an explicit owner/actor check. Do not grant `PUBLIC`, `anon`, or broad authenticated execution.
-- No function DDL or grants should be applied until the exact API invocation model, current function ACLs, and finance UI category handling have been reviewed.
+- Read-only ACL inspection found both existing payment RPCs are `SECURITY INVOKER` and executable only by `postgres` and `service_role` (no `PUBLIC`, `anon`, or `authenticated` grant). Their `search_path` settings differ. A new function should use `SECURITY INVOKER`, `SET search_path = ''` with fully qualified object names, explicitly revoke default `PUBLIC` execution, and grant only `service_role`; it must also re-check actor/owner/employee assignment inside the database.
+- The existing employee API route calls the current manual RPC through a server-side Supabase client; it remains unchanged. The future QPay server route must be the only caller of the new QPay RPC. No function DDL or grants should be applied until the API invocation model and exact actor/owner permission behavior are reviewed.
 
 ## Synthetic verification
 
