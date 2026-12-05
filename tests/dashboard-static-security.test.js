@@ -38,3 +38,14 @@ test("all inline dashboard scripts parse as browser JavaScript", () => {
     assert.doesNotThrow(() => new vm.Script(source, { filename: `dashboard-inline-${index + 1}.js` }));
   }
 });
+
+test("Vercel config applies baseline browser security headers", () => {
+  const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const rule = config.headers?.find(item => item.source === "/(.*)");
+  assert.ok(rule, "expected a site-wide response header rule");
+  const headers = Object.fromEntries(rule.headers.map(item => [item.key.toLowerCase(), item.value]));
+  assert.equal(headers["x-content-type-options"], "nosniff");
+  assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
+  assert.equal(headers["x-frame-options"], "SAMEORIGIN");
+  assert.match(headers["permissions-policy"], /camera=\(\)/);
+});
