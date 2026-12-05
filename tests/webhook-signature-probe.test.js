@@ -96,3 +96,19 @@ test("probe fails closed when app secret is absent", async () => {
     else process.env.META_APP_SECRET = previous;
   }
 });
+
+
+test("non-production signature probe is unavailable in production", async () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  const req = makeRequest({ body: JSON.stringify({ object: "page", entry: [] }) });
+  const res = makeResponse();
+  try {
+    await handler(req, res);
+    assert.equal(res.statusCode, 404);
+    assert.deepEqual(res.body, { ok: false, error: "not_found" });
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
