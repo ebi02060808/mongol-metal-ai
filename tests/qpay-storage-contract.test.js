@@ -16,4 +16,7 @@ test("QPay DDL proposal is explicitly marked as non-production", async () => {
   assert.match(sql, /DO NOT RUN AGAINST PRODUCTION/i);
   assert.match(sql, /qpay_invoice_intents/i);
   assert.match(sql, /qpay_callback_receipts/i);
+  assert.match(sql, /payload_fingerprint text not null/i);
+  assert.match(sql, /verified_payment_date date/i);
+  assert.match(sql, /payment_result jsonb/i);
 });
