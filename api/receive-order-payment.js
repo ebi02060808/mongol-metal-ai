@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       console.error("Assigned order payment error:", paymentError);
       return res.status(400).json({
         success: false,
-        error: paymentError.message || "Төлбөр бүртгэж чадсангүй."
+        error: "Төлбөр бүртгэж чадсангүй. Админ шалгана уу."
       });
     }
 
