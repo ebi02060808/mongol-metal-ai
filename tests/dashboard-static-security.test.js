@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const html = readFileSync(new URL("../dashboard.html", import.meta.url), "utf8");
+
+test("dashboard has a mobile viewport and supports narrow screens", () => {
+  assert.match(html, /<meta[^>]+name=["']viewport["'][^>]+content=["'][^"']*width=device-width/i);
+  assert.match(html, /@media\s*\(max-width:\s*600px\)/);
+  assert.match(html, /body\s*\{[^}]*min-width:\s*320px/s);
+});
+
+test("dashboard does not ship server-side Supabase secrets to browsers", () => {
+  assert.doesNotMatch(html, /SUPABASE_SECRET_KEY|service_role/i);
+  assert.match(html, /supabaseClient\.auth\.getSession/);
+});
+
+test("dashboard uses the official patched SheetJS browser release", () => {
+  assert.match(html, /https:\/\/cdn\.sheetjs\.com\/xlsx-0\.20\.3\/package\/dist\/xlsx\.full\.min\.js/);
+  assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/xlsx@0\.18\.5/i);
+  // The current dashboard only exports spreadsheets; it must not parse untrusted workbook uploads.
+  assert.doesNotMatch(html, /\bXLSX\.read\s*\(/);
+  assert.match(html, /XLSX\.writeFile\s*\(/);
+});
+
+test("dashboard has an HTML escaping helper for dynamic markup", () => {
+  assert.match(html, /function\s+escapeHTML\s*\(|(?:const|let|var)\s+escapeHTML\s*=/);
+});
+
+test("all inline dashboard scripts parse as browser JavaScript", () => {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs]) => !/\bsrc\s*=/.test(attrs))
+    .map(([, , source]) => source.trim())
+    .filter(Boolean);
+  assert.ok(scripts.length > 0, "expected at least one inline script");
+  for (const [index, source] of scripts.entries()) {
+    assert.doesNotThrow(() => new vm.Script(source, { filename: `dashboard-inline-${index + 1}.js` }));
+  }
+});
