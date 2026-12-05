@@ -95,7 +95,7 @@ The latest source/test commit `170c6efaf51983e19065da795730bee6d72a9216` passed 
 
 ## Branch integration / deployment target
 
-A Git comparison against `main` reported the working branch as **diverged**: at the latest comparison on 2026-12-06, `messenger-webhook-event-contracts` was 412 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
+A Git comparison against `main` reported the working branch as **diverged**: at the latest comparison on 2026-12-06, `messenger-webhook-event-contracts` was 414 commits ahead and 2 commits behind the common ancestor. The two `main`-side commits are documentation changes, but the working branch contains a large set of API, dashboard, authorization, Messenger, QPay-draft, and test changes.
 
 This is **not** a fast-forward-ready production branch. Do not point the production Vercel deployment at this branch or merge it into `main` blindly. Before production release:
 1. Confirm which Git branch is currently configured as Vercel Production Branch.
@@ -132,3 +132,17 @@ No merge, rebase, production branch setting, or deployment was performed.
 - The working branch remains diverged from `main` (**412 ahead / 2 behind** at the latest comparison). It must not be merged or deployed blindly.
 
 **Release decision remains NO-GO.** Remaining blockers include full context-sensitive XSS review, a compatible CSP strategy, shared/distributed API rate limiting, Supabase leaked-password protection, branch integration and review, Vercel Preview verification, and real-device acceptance. No production data, Auth settings, payments, credentials, or deployment were changed.
+
+
+## Final verification update — committed lockfile workflow
+
+- `package-lock.json` is committed at the working branch head and uses lockfile version 3.
+- The CI workflow now installs from the committed lockfile with `npm ci --ignore-scripts --no-fund`; it no longer regenerates or pushes dependency resolutions automatically.
+- Workflow **#198** on commit `091e99776952d3f1e177db828a63f475b0e7c6f9` passed both jobs:
+  - Node tests: **358 passed, 0 failed**.
+  - Isolated PostgreSQL privilege, tenant-RLS, Messenger, payment, and QPay rehearsal: passed.
+  - Production dependency audit: **0 vulnerabilities**.
+- Latest Git comparison: branch is still diverged from `main`, **414 commits ahead / 2 behind**.
+- Latest Vercel status checks still report **Deployment rate limited — retry in 24 hours**.
+
+**The code/CI preparation is stronger, but the overall production release remains NO-GO.** No branch merge, deployment, live-device acceptance, Supabase Auth setting change, or live payment test has been performed.
