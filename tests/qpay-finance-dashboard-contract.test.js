@@ -4,14 +4,14 @@ import { readFile } from "node:fs/promises";
 
 test("QPay finance rehearsal mirrors the live income uniqueness rule", async () => {
   const sql = await readFile(new URL("./sql/qpay-finance-boundary-rehearsal.sql", import.meta.url), "utf8");
-  assert.match(sql, /create unique index qpay_finance_one_income_per_order[\\s\\S]*?on qpay_finance\\(user_id,order_id,category\\)/i);
+  assert.match(sql, /create unique index qpay_finance_one_income_per_order[\s\S]*?on qpay_finance\(user_id,order_id,category\)/i);
   assert.match(sql, /payment_method='QPay'/i);
   assert.match(sql, /QPay урьдчилгаа орлого/);
   assert.match(sql, /QPay бүтэн төлбөрийн орлого/);
   assert.match(sql, /verified_payment_id text unique/i);
   assert.match(sql, /for update/i);
-  assert.match(sql, /rollback\\s*;\\s*$/i);
-  assert.doesNotMatch(sql, /create\\s+table\\s+public\\./i);
+  assert.match(sql, /rollback\s*;\s*$/i);
+  assert.doesNotMatch(sql, /create\s+table\s+public\./i);
 });
 
 test("Finance KPI groups include QPay categories without exposing them for manual entry", async () => {
