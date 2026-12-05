@@ -323,3 +323,42 @@ test("simultaneous same request never exposes provider transport errors", async 
   assert.equal(secondRes.statusCode, 409);
   assert.equal(JSON.stringify([h.res.body, secondRes.body]).includes("private provider transport detail"), false);
 });
+
+
+test("same idempotency key cannot be reused with a changed amount", async () => {
+  const h = harness();
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 201);
+  const providerCalls = h.calls.qpay;
+
+  const changedReq = structuredClone(h.req);
+  changedReq.body.amountMnt = 350000;
+  const changedRes = {
+    statusCode: null, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  await h.handler(changedReq, changedRes);
+
+  assert.equal(changedRes.statusCode, 409);
+  assert.equal(h.calls.qpay, providerCalls);
+  assert.match(changedRes.body.error, /өөр дүн эсвэл захиалгад/);
+});
+
+test("reservation adapter failure returns a safe service error without calling QPay", async () => {
+  const h = harness({
+    deps: {
+      intentStore: {
+        createOrGetWithReservation: async () => {
+          throw new Error("private database details");
+        },
+        saveInvoice: async () => ({ ok: false }),
+        markReviewRequired: async () => ({ ok: true })
+      }
+    }
+  });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 503);
+  assert.equal(h.calls.qpay, 0);
+  assert.equal(JSON.stringify(h.res.body).includes("private database details"), false);
+});
