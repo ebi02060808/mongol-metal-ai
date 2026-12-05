@@ -30,6 +30,7 @@ create temporary table qpay_intents (
   status text not null check (status in ('pending','paid','review_required')),
   verified_payment_id text unique,
   paid_amount_mnt numeric(14,2),
+  verified_payment_date date,
   result jsonb
 ) on commit drop;
 
@@ -40,7 +41,9 @@ create temporary table qpay_finance (
   entry_type text not null default 'income',
   amount numeric(14,2) not null check (amount > 0),
   category text not null,
-  payment_method text
+  payment_method text,
+  created_by uuid,
+  entry_date date not null
 ) on commit drop;
 
 -- Match the relevant shape of the live finance_entries_one_income_per_order index.
@@ -56,6 +59,8 @@ create temporary table qpay_history (
   event_type text not null,
   amount numeric(14,2) not null,
   category text not null,
+  payment_method text not null,
+  payment_date date not null,
   source_intent_id uuid not null unique
 ) on commit drop;
 
@@ -67,7 +72,8 @@ create function pg_temp.apply_verified_qpay_payment(
   p_invoice_id text,
   p_verified_payment_id text,
   p_verified_amount numeric,
-  p_verified_currency text
+  p_verified_currency text,
+  p_verified_payment_date date
 ) returns jsonb
 language plpgsql
 as $qpay_rpc$
@@ -96,7 +102,8 @@ begin
     if v_intent.qpay_invoice_id=p_invoice_id
        and v_intent.verified_payment_id=p_verified_payment_id
        and v_intent.paid_amount_mnt=p_verified_amount
-       and v_intent.currency=p_verified_currency then
+       and v_intent.currency=p_verified_currency
+       and v_intent.verified_payment_date=p_verified_payment_date then
       return coalesce(v_intent.result,'{}'::jsonb) || jsonb_build_object('replayed',true);
     end if;
     raise exception 'paid_intent_payload_conflict';
@@ -119,7 +126,8 @@ begin
      or v_intent.currency is distinct from 'MNT'
      or p_verified_amount is distinct from v_intent.amount_mnt
      or p_verified_payment_id is null
-     or btrim(p_verified_payment_id)='' then
+     or btrim(p_verified_payment_id)=''
+     or p_verified_payment_date is null then
     update pg_temp.qpay_intents set status='review_required' where id=p_intent_id;
     return jsonb_build_object('status','review_required','reason','verified_payment_mismatch');
   end if;
@@ -195,19 +203,21 @@ begin
 
     update pg_temp.qpay_finance
        set amount=amount+p_verified_amount,
-           category=v_category
+           category=v_category,
+           created_by=p_actor_user_id,
+           entry_date=p_verified_payment_date
      where id=v_qpay_finance.id;
   else
-    insert into pg_temp.qpay_finance(user_id,order_id,entry_type,amount,category,payment_method)
-    values(v_order.owner_user_id,v_order.id,'income',p_verified_amount,v_category,'QPay');
+    insert into pg_temp.qpay_finance(user_id,order_id,entry_type,amount,category,payment_method,created_by,entry_date)
+    values(v_order.owner_user_id,v_order.id,'income',p_verified_amount,v_category,'QPay',p_actor_user_id,p_verified_payment_date);
   end if;
 
   update pg_temp.qpay_orders
      set unpaid_balance=v_new_balance
    where id=v_order.id and owner_user_id=v_order.owner_user_id;
 
-  insert into pg_temp.qpay_history(order_id,user_id,actor_user_id,event_type,amount,category,source_intent_id)
-  values(v_order.id,v_order.owner_user_id,p_actor_user_id,'payment_received',p_verified_amount,v_category,p_intent_id);
+  insert into pg_temp.qpay_history(order_id,user_id,actor_user_id,event_type,amount,category,payment_method,payment_date,source_intent_id)
+  values(v_order.id,v_order.owner_user_id,p_actor_user_id,'payment_received',p_verified_amount,v_category,'QPay',p_verified_payment_date,p_intent_id);
 
   v_result:=jsonb_build_object(
     'status','paid','replayed',false,'order_id',v_order.id,
@@ -217,7 +227,7 @@ begin
 
   update pg_temp.qpay_intents
      set status='paid',verified_payment_id=p_verified_payment_id,
-         paid_amount_mnt=p_verified_amount,result=v_result
+         paid_amount_mnt=p_verified_amount,verified_payment_date=p_verified_payment_date,result=v_result
    where id=p_intent_id;
 
   return v_result;
@@ -234,21 +244,21 @@ insert into qpay_orders values
 (303,'00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','Үйлдвэрлэл',100000,0);
 
 -- Existing manual income row uses the original category and must remain untouched.
-insert into qpay_finance(user_id,order_id,entry_type,amount,category,payment_method)
-values('00000000-0000-4000-8000-000000000001',101,'income',100000,'Урьдчилгаа орлого','Бэлэн'),
-('00000000-0000-4000-8000-000000000001',303,'income',30000,'Урьдчилгаа орлого','Банк');
+insert into qpay_finance(user_id,order_id,entry_type,amount,category,payment_method,entry_date)
+values('00000000-0000-4000-8000-000000000001',101,'income',100000,'Урьдчилгаа орлого','Бэлэн','2026-12-01'),
+('00000000-0000-4000-8000-000000000001',303,'income',30000,'Урьдчилгаа орлого','Банк','2026-12-01');
 
 insert into qpay_intents values
-('00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-101',200000,'MNT','pending',null,null,null),
+('00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-101',200000,'MNT','pending',null,null,null,null),
 ('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',101,'invoice-102',200000,'MNT','pending',null,null,null),
 ('00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',202,'invoice-202',120000,'MNT','pending',null,null,null),
 ('00000000-0000-4000-8000-000000000203','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',202,'invoice-203',180000,'MNT','pending',null,null,null),
-('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',303,'invoice-303',50000,'MNT','pending',null,null,null);
+('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',303,'invoice-303',50000,'MNT','pending',null,null,null,null);
 
 -- Active order: first QPay installment is kept separate from the manual row.
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-101','qpay-payment-101',200000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-101','qpay-payment-101',200000,'MNT','2026-12-05'::date);
 
 do $assert_active_first$
 begin
@@ -275,7 +285,7 @@ select pg_temp.apply_verified_qpay_payment(
 -- Second QPay installment aggregates into the same QPay row and transitions to full.
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-102','qpay-payment-102',200000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-102','qpay-payment-102',200000,'MNT','2026-12-06'::date);
 
 do $assert_active_final$
 begin
@@ -285,6 +295,9 @@ begin
   if (select amount from qpay_finance where order_id=101 and payment_method='QPay') <> 400000 then
     raise exception 'QPay aggregate amount incorrect';
   end if;
+  if (select entry_date from qpay_finance where order_id=101 and payment_method='QPay') <> '2026-12-06'::date then
+    raise exception 'QPay aggregate did not retain the latest verified payment date';
+  end if;
   if (select category from qpay_finance where order_id=101 and payment_method='QPay') <> 'QPay бүтэн төлбөрийн орлого' then
     raise exception 'QPay aggregate category did not transition to full payment';
   end if;
@@ -293,6 +306,9 @@ begin
   end if;
   if (select count(*) from qpay_history where order_id=101) <> 2 then
     raise exception 'expected one history row per verified QPay invoice';
+  end if;
+  if (select count(*) from qpay_history where order_id=101 and payment_method='QPay' and payment_date is not null) <> 2 then
+    raise exception 'QPay history is missing payment source/date';
   end if;
   if (select count(*) from qpay_finance where order_id=101 and category='Урьдчилгаа орлого') <> 1 then
     raise exception 'manual category row was merged or removed';
@@ -319,10 +335,10 @@ $assert_kpis$;
 -- Completed order: two QPay payments aggregate and transition to final-balance category.
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-202','qpay-payment-202',120000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-202','qpay-payment-202',120000,'MNT','2026-12-05'::date);
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000203','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-203','qpay-payment-203',180000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-203','qpay-payment-203',180000,'MNT','2026-12-06'::date);
 
 do $assert_completed$
 begin
@@ -344,7 +360,7 @@ $assert_completed$;
 -- Verified amount mismatch: review_required, no finance/history/order mutation.
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000303','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-303','qpay-payment-wrong-303',70000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-303','qpay-payment-wrong-303',70000,'MNT','2026-12-05'::date);
 
 do $assert_mismatch$
 begin
@@ -364,7 +380,7 @@ insert into qpay_intents values
 
 select pg_temp.apply_verified_qpay_payment(
 '00000000-0000-4000-8000-000000000404','00000000-0000-4000-8000-000000000001',
-'00000000-0000-4000-8000-000000000011','invoice-404','qpay-payment-over-404',80000,'MNT');
+'00000000-0000-4000-8000-000000000011','invoice-404','qpay-payment-over-404',80000,'MNT','2026-12-05'::date);
 
 do $assert_overpay$
 begin
@@ -386,7 +402,7 @@ begin
   begin
     perform pg_temp.apply_verified_qpay_payment(
       '00000000-0000-4000-8000-000000000505','00000000-0000-4000-8000-000000000001',
-      '00000000-0000-4000-8000-000000000011','invoice-505','qpay-payment-101',10000,'MNT');
+      '00000000-0000-4000-8000-000000000011','invoice-505','qpay-payment-101',10000,'MNT','2026-12-05'::date);
     raise exception 'duplicate provider payment ID unexpectedly accepted';
   exception when unique_violation then
     null;
@@ -411,7 +427,7 @@ begin
   begin
     perform pg_temp.apply_verified_qpay_payment(
       '00000000-0000-4000-8000-000000000606','00000000-0000-4000-8000-000000000001',
-      '00000000-0000-4000-8000-000000000011','invoice-606','qpay-payment-606',10000,'MNT');
+      '00000000-0000-4000-8000-000000000011','invoice-606','qpay-payment-606',10000,'MNT','2026-12-05'::date);
     raise exception 'unassigned employee payment unexpectedly accepted';
   exception when raise_exception then
     if sqlerrm <> 'employee_payment_permission_denied' then raise; end if;
