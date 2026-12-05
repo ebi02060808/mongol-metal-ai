@@ -73,13 +73,14 @@ begin
   end if;
 
   -- A replay is checked before reservation totals so it never reserves twice.
+  -- Do not lock the intent here: the payment-verification RPC locks intent then
+  -- order. This read-only lookup avoids an order->intent lock inversion/deadlock.
   select *
     into v_existing
     from public.qpay_invoice_intents
    where owner_user_id = p_owner_user_id
      and actor_user_id = p_actor_user_id
-     and request_id = p_request_id
-   for update;
+     and request_id = p_request_id;
 
   if found then
     if v_existing.order_id is distinct from p_order_id
