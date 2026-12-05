@@ -142,6 +142,13 @@ jobs:
           PGUSER: postgres
           PGDATABASE: privilege_rehearsal
         run: bash tests/sql/qpay-concurrency-rehearsal.sh
+      - name: Run multi-process QPay outstanding-balance reservation rehearsal
+        env:
+          PGPASSWORD: postgres
+          PGUSER: postgres
+        run: |
+          createdb -h 127.0.0.1 -U postgres qpay_reservation_concurrency_rehearsal
+          bash tests/sql/qpay-reservation-concurrency-rehearsal.sh
       - name: Run synthetic QPay finance boundary rehearsal
         env:
           PGPASSWORD: postgres
