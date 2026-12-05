@@ -10,6 +10,11 @@ export const config = {
  * It intentionally has no Supabase, Messenger, storage, or customer-data side effects.
  */
 export default async function handler(req, res) {
+  // This diagnostic endpoint is only for non-production signature rehearsals.
+  if (process.env.NODE_ENV === "production") {
+    return res.status(404).json({ ok: false, error: "not_found" });
+  }
+
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "method_not_allowed" });
   }
