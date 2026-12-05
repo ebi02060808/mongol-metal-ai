@@ -1,0 +1,79 @@
+# Mongol Metal AI — release readiness checklist
+
+**Audit date:** 2026-12-06  
+**Branch:** `messenger-webhook-event-contracts`  
+**Scope:** source, API route, dashboard, CI, and read-only Supabase metadata review.  
+**Decision:** **NO-GO for a full production launch until the open items below are closed.** A controlled deployment of the existing non-QPay dashboard may be considered separately after the final release checks and explicit owner approval.
+
+## Completed safely in the current branch
+
+1. Updated the dashboard's SheetJS browser script from the old jsDelivr `xlsx@0.18.5` build to the official SheetJS CDN `0.20.3` build. Current dashboard code uses SheetJS for spreadsheet export; no `XLSX.read()` import path was found.
+2. Added dashboard static checks for mobile viewport/layout markers, server-secret absence, SheetJS version, HTML escaping helper presence, and parsing of inline JavaScript.
+3. Added baseline Vercel response headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, and a restrictive `Permissions-Policy`.
+4. Disabled the non-production Meta webhook signature probe in `NODE_ENV=production`, with a regression test.
+5. Replaced raw database/provider error messages in order-status, manual-payment, and quote-PDF API error responses with generic user-safe messages. Server logs retain the diagnostic context.
+6. Added regression checks to prevent those raw backend error messages from being returned to browsers.
+7. Earlier QPay idempotency, reservation, finance-boundary, webhook, and PostgreSQL concurrency rehearsals remain in the CI workflow.
+
+## CI verification status
+
+- Workflow #176: passed both Node tests and isolated PostgreSQL rehearsals.
+- Workflow #177: passed both jobs, including the new dashboard static checks.
+- Workflow #178: passed both jobs, including the production-disabled webhook probe.
+- Workflow #179: passed both jobs, including the probe regression test.
+- Workflow #180: passed both jobs, including Vercel response-header checks.
+- Workflow #181 and #182: Node test jobs passed; PostgreSQL rehearsal jobs were still running at the time of this report.
+- Workflow #183: running at the time of this report.
+- The most recent API error-sanitization test commit is queued/running through CI; do not count it as fully verified until its final workflow result is green.
+
+CI workflows use disposable PostgreSQL databases and synthetic data. They do not prove live QPay payment behavior or run migrations against production.
+
+## Production release blockers / decisions still needed
+
+### A. Reproducible dependencies and build
+- `package-lock.json` was not found in the branch.
+- `package.json` has ranged dependencies (including `@supabase/supabase-js`) and no build/test scripts. The deployed application is a static HTML dashboard plus serverless API routes, so a conventional framework build is not currently defined.
+- The Supabase browser CDN reference is `@supabase/supabase-js@2`, which does not pin a patch/minor version. Pin and verify an exact version, then commit a reproducible lockfile before release.
+
+### B. Browser security hardening
+- The dashboard currently contains one large inline script, many inline event handlers (about 90 occurrences in the inspected HTML), and multiple dynamic `innerHTML` assignments (about 31 occurrences).
+- An `escapeHTML` helper exists and is used in several dynamic render paths, but a complete context-by-context XSS review is still required. Do not treat the helper's existence as proof every dynamic insertion is safe.
+- A strict Content Security Policy is not configured. A strict policy would break existing inline scripts and inline event handlers unless they are refactored or safely nonce/hash-managed. Do not add a speculative CSP header that could disable the dashboard.
+- The new baseline response headers are committed and covered by a static config test; verify the actual response headers after a preview deployment before production.
+
+### C. API resilience and abuse controls
+- The reviewed API routes authenticate requests and use server-side Supabase access, but no shared API rate-limiting layer was found in the inspected route set.
+- Add or configure appropriate rate limits for login-adjacent actions, staff-management actions, PDF generation, and Messenger/API routes before exposing the service broadly.
+- Review request-size limits and input validation for all JSON APIs, not only the Meta webhook and PDF endpoints.
+- Run a full API error-path and authorization review against the real production routes. Current tests are contract/static tests plus injected-handler tests; they are not live end-to-end tests.
+
+### D. Supabase project settings and schema
+- Read-only audit confirmed RLS is enabled on the five core public tables: `orders`, `admin_users`, `finance_entries`, `order_history`, and `messenger_order_photos`.
+- Supabase Security Advisor reported leaked-password protection disabled. Owner must review and enable compromised-password protection in Auth settings before launch.
+- Performance Advisor noted no dedicated index for `orders.assigned_to`, multiple permissive SELECT policies on `finance_entries`, and 12 indexes not observed in use. Review with real query patterns; do not drop indexes based on the advisor snapshot alone.
+- Review the existing `SECURITY DEFINER` trigger functions, grants, and search paths before schema changes.
+- No QPay tables are present in production. QPay schema/RPC drafts use assumed column names and must be reconciled against the verified live schema before any migration.
+
+### E. QPay readiness
+- QPay is **not production-ready**: no production QPay tables, adapter wiring, merchant credentials, Sandbox verification, callback-to-payment-check end-to-end rehearsal, or live reconciliation.
+- Existing manual payment workflows must remain unchanged.
+- Do not enable QPay or run any real-money tests without separate explicit approval.
+
+### F. Browser/device acceptance
+- Static checks confirm responsive layout rules exist, but they do not replace real Safari iPhone, Android, Windows Chrome/Edge, and desktop acceptance tests.
+- Before launch, test login/session refresh, order creation/editing, status transitions, employee permissions, payment registration, photo viewing, PDF download/send, and spreadsheet export using non-production test accounts/data.
+
+## Release gate
+
+A production release should be considered only when:
+
+- the latest commit has green Node and PostgreSQL CI jobs;
+- exact dependencies and lockfile are committed;
+- API and browser security review has no unresolved high-severity issue;
+- Supabase Auth/security settings are reviewed;
+- Vercel preview response headers and device workflows are verified;
+- database migration plan and rollback/backup plan are reviewed;
+- QPay is either explicitly excluded from this release or has its own separately approved end-to-end go-live plan;
+- the owner explicitly approves the production deployment.
+
+**No production database changes, Auth setting changes, real payments, credential setup, or deployment were performed during this audit.**
