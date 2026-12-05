@@ -59,7 +59,7 @@ begin
       raise exception 'QPay active-order payment exceeds outstanding amount';
     end if;
     insert into finance_test(order_id,amount,category,payment_method,source_intent_id)
-    values (101,200000,'QPay урьдчилгаа орлого','QPay',
+    values (101,200000,'Урьдчилгаа орлого','QPay',
       '00000000-0000-4000-8000-000000000101');
     insert into history_test(order_id,event_type,amount,source)
     values (101,'payment_received',200000,'QPay');
@@ -74,6 +74,9 @@ begin
   end if;
   if (select count(*) from finance_test where order_id=101 and payment_method='QPay') <> 1 then
     raise exception 'QPay finance row missing or duplicated';
+  end if;
+  if (select count(*) from finance_test where order_id=101 and category='Урьдчилгаа орлого') <> 2 then
+    raise exception 'QPay advance was not included in the existing advance category';
   end if;
   if (select sum(amount) from finance_test where order_id=101) <> 300000 then
     raise exception 'active order income total incorrect';
@@ -122,7 +125,7 @@ begin
       raise exception 'completed-order balance guard rejected an otherwise claimed payment';
     end if;
     insert into finance_test(order_id,amount,category,payment_method,source_intent_id)
-    values (202,120000,'QPay үлдэгдэл орлого','QPay',
+    values (202,120000,'Үлдэгдэл орлого','QPay',
       '00000000-0000-4000-8000-000000000202');
     insert into history_test(order_id,event_type,amount,source)
     values (202,'payment_received',120000,'QPay');
@@ -138,6 +141,9 @@ begin
   if (select count(*) from finance_test where source_intent_id=
     '00000000-0000-4000-8000-000000000202') <> 1 then
     raise exception 'completed-order QPay income missing or duplicated';
+  end if;
+  if (select count(*) from finance_test where order_id=202 and category='Үлдэгдэл орлого' and payment_method='QPay') <> 1 then
+    raise exception 'QPay completed-order payment did not retain the existing remaining-income category';
   end if;
 end;
 $qpay_completed_assert$;
