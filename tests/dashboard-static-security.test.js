@@ -48,6 +48,7 @@ test("Vercel config applies baseline browser security headers", () => {
   const rule = config.headers?.find(item => item.source === "/(.*)");
   assert.ok(rule, "expected a site-wide response header rule");
   const headers = Object.fromEntries(rule.headers.map(item => [item.key.toLowerCase(), item.value]));
+  assert.equal(headers["strict-transport-security"], "max-age=31536000");
   assert.equal(headers["x-content-type-options"], "nosniff");
   assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
   assert.equal(headers["x-frame-options"], "SAMEORIGIN");
