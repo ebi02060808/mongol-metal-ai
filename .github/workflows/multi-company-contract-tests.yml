@@ -129,6 +129,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/qpay-storage-rehearsal.sql
+      - name: Run isolated QPay outstanding-balance reservation rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h 127.0.0.1 -U postgres qpay_reservation_rehearsal
+          psql -h 127.0.0.1 -U postgres -d qpay_reservation_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/qpay-reservation-rehearsal.sql
       - name: Run concurrent QPay callback and payment rehearsal
         env:
           PGPASSWORD: postgres
