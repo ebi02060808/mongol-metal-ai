@@ -2975,10 +2975,10 @@ async function loadFinance() {
   const income = entries.filter(x => x.entry_type === "income").reduce((s,x) => s + Number(x.amount || 0),0);
   const expense = entries.filter(x => x.entry_type === "expense" && x.payment_status !== "unpaid").reduce((s,x) => s + Number(x.amount || 0),0);
   const allExpense = entries.filter(x => x.entry_type === "expense").reduce((s,x) => s + Number(x.amount || 0),0);
-  const depositIncome = entries.filter(x => x.entry_type === "income" && x.category === "Урьдчилгаа орлого").reduce((s,x) => s + Number(x.amount || 0),0);
-  const fullPaymentIncome = entries.filter(x => x.entry_type === "income" && x.category === "Бүтэн төлбөрийн орлого").reduce((s,x) => s + Number(x.amount || 0),0);
-  const remainingPaymentIncome = entries.filter(x => x.entry_type === "income" && x.category === "Үлдэгдэл орлого").reduce((s,x) => s + Number(x.amount || 0),0);
-  const paidLaterIncome = entries.filter(x => x.entry_type === "income" && x.category === "Үлдэгдэл төлбөрийн орлого").reduce((s,x) => s + Number(x.amount || 0),0);
+  const depositIncome = entries.filter(x => x.entry_type === "income" && ["Урьдчилгаа орлого","QPay урьдчилгаа орлого"].includes(x.category)).reduce((s,x) => s + Number(x.amount || 0),0);
+  const fullPaymentIncome = entries.filter(x => x.entry_type === "income" && ["Бүтэн төлбөрийн орлого","QPay бүтэн төлбөрийн орлого"].includes(x.category)).reduce((s,x) => s + Number(x.amount || 0),0);
+  const remainingPaymentIncome = entries.filter(x => x.entry_type === "income" && ["Үлдэгдэл орлого","QPay үлдэгдэл орлого"].includes(x.category)).reduce((s,x) => s + Number(x.amount || 0),0);
+  const paidLaterIncome = entries.filter(x => x.entry_type === "income" && ["Үлдэгдэл төлбөрийн орлого","QPay үлдэгдэл төлбөрийн орлого"].includes(x.category)).reduce((s,x) => s + Number(x.amount || 0),0);
   const receivables = orders.filter(o => Number(o.unpaid_balance || 0) > 0);
   const receivableTotal = receivables.reduce((s,o) => s + Number(o.unpaid_balance || 0),0);
   const payables = allEntries.filter(e => e.entry_type === "expense" && e.payment_status === "unpaid");
