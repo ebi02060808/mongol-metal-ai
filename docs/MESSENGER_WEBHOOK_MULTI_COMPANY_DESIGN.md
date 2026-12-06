@@ -68,8 +68,10 @@ These are source-code findings, not a live webhook test.
 ## Pure contract helper added
 
 - `lib/messenger-page-routing.js` resolves exactly one active Page connection to an active company and builds a Page-scoped key when Meta supplies a message ID.
+- `lib/messenger-webhook-dispatch-plan.js` combines event normalization with Page resolution and returns an all-or-nothing list of events carrying trusted company and Page-connection IDs. An unknown or ambiguous Page rejects the entire plan; no partial event list is returned.
 - `tests/messenger-page-routing.test.js` tests unknown/duplicate/inactive Page mappings, missing or ambiguous companies, and Page-scoped idempotency keys.
-- The helper is deliberately pure and is not imported by `api/webhook.js`. It does not verify HMAC signatures, query Supabase, call Meta, or authorize production traffic.
+- `tests/messenger-webhook-dispatch-plan.test.js` tests multi-Page routing, fail-closed behavior, malformed batches, and omission of customer message text.
+- These helpers are deliberately pure and are not imported by `api/webhook.js`. They do not verify HMAC signatures, query Supabase, retrieve Page credentials, call Meta, or authorize production traffic. The caller must supply trusted database rows only after signature verification.
 
 ## Safe migration sequence (not performed)
 
