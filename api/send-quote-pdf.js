@@ -103,7 +103,7 @@ export function createSendQuotePdfHandler({
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser(accessToken);
     if (authError || !user) return res.status(401).json({ error: "Нэвтрэлт хүчингүй байна." });
 
-    const { data: member, error: memberError } = await supabase
+    const { data: member, error: memberError } = await supabaseClient
       .from("admin_users")
       .select("role, owner_user_id, can_create_orders")
       .eq("user_id", user.id)
@@ -177,7 +177,7 @@ export function createSendQuotePdfHandler({
     const filePath = ownerUserId + "/quote-" + requestId + ".pdf";
 
     // Ижил хүсэлтийг дахин илгээхэд давхар захиалга үүсгэхгүй.
-    let { data: order, error: existingError } = await supabase
+    let { data: order, error: existingError } = await supabaseClient
       .from("orders")
       .select("id, messenger_sender_id, messenger_order_number, quote_pdf_path")
       .eq("user_id", ownerUserId)
@@ -187,7 +187,7 @@ export function createSendQuotePdfHandler({
 
     let senderId = order?.messenger_sender_id || null;
     if (!order) {
-      const { data: linkedOrders, error: linkedError } = await supabase
+      const { data: linkedOrders, error: linkedError } = await supabaseClient
         .from("orders")
         .select("phone, messenger_sender_id")
         .eq("user_id", ownerUserId)
@@ -196,7 +196,7 @@ export function createSendQuotePdfHandler({
         .limit(1000);
       if (linkedError) throw linkedError;
 
-      const { data: linkedSessions, error: sessionsError } = await supabase
+      const { data: linkedSessions, error: sessionsError } = await supabaseClient
         .from("messenger_sessions")
         .select("phone, sender_id")
         .not("phone", "is", null)
@@ -224,7 +224,7 @@ export function createSendQuotePdfHandler({
       }
       senderId = senderIds[0];
 
-      const { data: inserted, error: insertError } = await supabase
+      const { data: inserted, error: insertError } = await supabaseClient
         .from("orders")
         .insert({
           user_id: ownerUserId,
