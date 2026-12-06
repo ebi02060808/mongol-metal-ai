@@ -73,3 +73,12 @@ The legacy photo API paths were rechecked after CI run #205. They still authoriz
 api/send-quote-pdf.js still selects Messenger sender IDs from phone-matched legacy sessions and uses the global Page access token. api/webhook.js still uses the global Page token for outbound messages/files and does not resolve each recipient Page to a trusted company connection before dispatch. No changes were made to these runtime paths in this review.
 
 Next safe implementation step: design a read-only resolver contract that accepts an already verified Page connection and returns only sessions/orders/photos whose company and Page-connection IDs match. Do not retrofit legacy data or add schema assumptions until the migration and RLS design is rehearsed against an isolated database.
+
+
+## Follow-up — tenant record resolver and CI #207
+
+GitHub Actions run #207 completed successfully on the preceding code revision. Both the Node test/security job and PostgreSQL synthetic privilege/RLS rehearsal job passed, including the full Node contract/security suite and synthetic company isolation, Page-scoped receipt, Messenger outbox, and QPay reservation/concurrency rehearsals.
+
+The pure helper `lib/messenger-tenant-record-resolver.js` now additionally requires the session's Page ID to match the verified Page connection, and accepts photos only when their object path is under the exact `company_id/orders/order_id/` prefix with no empty, dot, or traversal segments. The associated tests cover spoofed Page IDs and unsafe photo paths. This remains an isolated pure helper and is not wired into `api/webhook.js`, `api/send-quote-pdf.js`, or the legacy photo APIs.
+
+A subsequent CI run #209 is in progress for the stricter resolver tests at the time of this note. Do not treat it as passed until its final conclusion is available. The runtime multi-company blockers and NO-GO release decision above remain unchanged.
