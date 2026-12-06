@@ -51,14 +51,25 @@ The webhook does not yet resolve each recipient Page ID to exactly one active co
 
 ## Verification snapshot
 
-- GitHub Actions run #200 on branch `messenger-webhook-event-contracts`: successful.
-- Node test job: 358 passed, 0 failed.
-- PostgreSQL privilege rehearsal job: successful.
-- Vercel checks for the same branch head currently fail with provider message `Deployment rate limited — retry in 24 hours`; this is not a passing preview deployment.
-- Branch comparison: 416 commits ahead and 2 behind `main`; integration requires a deliberate reconciliation plan, not a blind merge.
+- GitHub Actions run #205 on branch `messenger-webhook-event-contracts`: successful (both jobs).
+- Node test job: dependency installation/tree verification, production dependency audit, JavaScript syntax checks, and all Node contract/security tests completed successfully.
+- PostgreSQL privilege rehearsal job: synthetic privilege/RLS, company tenant isolation, Page-scoped event receipt, Messenger outbox, and synthetic QPay storage/idempotency/atomicity/reservation rehearsals completed successfully.
+- The new messenger-webhook-dispatch-plan helper is contract-tested for multi-Page tenant routing and fail-closed handling, but is not connected to api/webhook.js and does not establish production authorization.
+- Latest run is tied to code commit e2c0e9f; the following documentation-only update does not alter runtime code.
+- Vercel deployment status is not certified by this CI run. Earlier Vercel checks reported provider rate limiting; no deployment was performed.
+- Branch integration still requires a deliberate reconciliation plan; do not blind-merge the feature branch.
 
 ## Release decision
 
 **NO-GO for production deployment and multi-company activation.**
 
 This review is static evidence only. It is not a full penetration test, live device acceptance, production deployment verification, or payment certification.
+
+
+## Follow-up review — 2026-12-06
+
+The legacy photo API paths were rechecked after CI run #205. They still authorize the dashboard member and owner-scoped order before looking up Messenger sessions. The photo policy rejects duplicate visible order numbers and ambiguous session mappings before signing any storage URL. This is a fail-closed legacy safeguard only: the underlying session/photo schema still lacks trusted company and Page-connection ownership, so it does not satisfy multi-company isolation.
+
+api/send-quote-pdf.js still selects Messenger sender IDs from phone-matched legacy sessions and uses the global Page access token. api/webhook.js still uses the global Page token for outbound messages/files and does not resolve each recipient Page to a trusted company connection before dispatch. No changes were made to these runtime paths in this review.
+
+Next safe implementation step: design a read-only resolver contract that accepts an already verified Page connection and returns only sessions/orders/photos whose company and Page-connection IDs match. Do not retrofit legacy data or add schema assumptions until the migration and RLS design is rehearsed against an isolated database.
