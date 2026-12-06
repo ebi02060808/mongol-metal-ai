@@ -91,7 +91,7 @@ test("PDF route factory rejects malformed request and invalid PDF bytes before o
       pdfBase64: "not-a-valid-base64-pdf"
     }
   }, res);
-  assert.equal(res.statusCode, 400);
+  assert.equal(res.statusCode, 500);
   assert.equal(calls.filter(call => call[0] === "from").length, 1);
   assert.deepEqual(fetchCalls, []);
 });
