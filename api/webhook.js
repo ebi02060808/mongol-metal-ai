@@ -2,6 +2,7 @@ import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { verifyAndParseMetaWebhookRequest } from "../lib/meta-webhook-request.js";
+import { verifyMetaWebhookHandshake } from "../lib/meta-webhook-handshake.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
@@ -580,15 +581,13 @@ export const config = {
 export default async function handler(req, res) {
 
   if (req.method === "GET") {
-    const mode = req.query["hub.mode"];
-    const token = req.query["hub.verify_token"];
-    const challenge = req.query["hub.challenge"];
+    const verification = verifyMetaWebhookHandshake({
+      query: req.query,
+      verifyToken: process.env.VERIFY_TOKEN
+    });
 
-    if (
-      mode === "subscribe" &&
-      token === process.env.VERIFY_TOKEN
-    ) {
-      return res.status(200).send(challenge);
+    if (verification.ok) {
+      return res.status(200).send(verification.challenge);
     }
 
     return res.status(403).send("Forbidden");
