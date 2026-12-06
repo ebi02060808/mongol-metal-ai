@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { runMessengerPhotoReadBoundary, runQuotePdfDeliveryBoundary } from "../lib/messenger-media-boundaries.js";
 
 const connection = { id: "pc-a", company_id: "co-a", page_id: "page-a", status: "active", credential_secret_ref: "secret://page-a" };
-const admin = { user_id: "admin-a", company_id: "co-a", role: "admin" };
-const employee = { user_id: "staff-a", company_id: "co-a", role: "employee" };
+const admin = { user_id: "admin-a", company_id: "co-a", role: "admin", status: "active" };
+const employee = { user_id: "staff-a", company_id: "co-a", role: "employee", status: "active" };
 const orders = [
   { id: "order-a", company_id: "co-a", assigned_to: "staff-a" },
   { id: "order-b", company_id: "co-b", assigned_to: "staff-b" }
@@ -43,7 +43,7 @@ test("photo read never signs when member belongs to another company", async () =
   assert.equal(result.reason, "unauthorized_tenant_or_page");
   assert.equal(queried, false); assert.equal(signed, false);
 });
-test("employee cannot sign photos for an unassigned order", async () => {
+test("assigned employee can sign photos for their own order", async () => {\n  const result = await runMessengerPhotoReadBoundary({\n    member: employee, connection, orderId: "order-a", loadRows,\n    createSignedUrl: async path => "signed:" + path\n  });\n  assert.equal(result.ok, true);\n  assert.deepEqual(result.photos.map(photo => photo.id), ["photo-a"]);\n});\ntest("employee cannot sign photos for an unassigned order", async () => {
   let signed = false;
   const result = await runMessengerPhotoReadBoundary({
     member: { ...employee, user_id: "staff-other" }, connection, orderId: "order-a", loadRows,
