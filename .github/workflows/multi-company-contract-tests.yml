@@ -118,6 +118,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/messenger-event-receipt-rehearsal.sql
+      - name: Run isolated Messenger photo/PDF tenant ownership rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/messenger-photo-pdf-tenant-rehearsal.sql
       - name: Run Messenger transactional outbox rehearsal
         env:
           PGPASSWORD: postgres
