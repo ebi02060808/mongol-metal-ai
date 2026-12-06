@@ -78,7 +78,7 @@ create table messenger_tenant_rehearsal.photos (
     references messenger_tenant_rehearsal.page_connections(id,company_id,page_id),
   check (storage_path = company_id::text || '/orders/' || order_id::text || '/' ||
          regexp_replace(storage_path, '^' || company_id::text || '/orders/' || order_id::text || '/', '')),
-  check (storage_path !~ '(^|/)\\.\\.?(/|$)'),
+  check (storage_path !~ '(^|/)([.][.]?|[.][.])(/|$)'),
   check (storage_path !~ '(^/|//)')
 );
 create table messenger_tenant_rehearsal.quote_pdfs (
@@ -93,7 +93,7 @@ create table messenger_tenant_rehearsal.quote_pdfs (
   foreign key (order_id,company_id)
     references messenger_tenant_rehearsal.orders(id,company_id),
   check (storage_path like company_id::text || '/orders/' || order_id::text || '/%'),
-  check (storage_path !~ '(^|/)\\.\\.?(/|$)'),
+  check (storage_path !~ '(^|/)([.][.]?|[.][.])(/|$)'),
   check (storage_path !~ '(^/|//)')
 );
 
