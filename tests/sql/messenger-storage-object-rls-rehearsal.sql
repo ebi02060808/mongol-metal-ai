@@ -60,6 +60,26 @@ insert into storage_policy_rehearsal.objects values
  ('messenger-photos','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/orders/a2000000-0000-4000-8000-000000000002/revoked.jpg','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','a2000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-000000000001'),
  ('messenger-photos','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/orders/b3000000-0000-4000-8000-000000000003/photo.jpg','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','b3000000-0000-4000-8000-000000000003','b0000000-0000-4000-8000-000000000002');
 
+-- Grant only rows needed by the policy subqueries; the base tables have
+-- their own RLS so authenticated users cannot enumerate other tenants.
+alter table storage_policy_rehearsal.memberships enable row level security;
+alter table storage_policy_rehearsal.orders enable row level security;
+create policy own_membership_read
+on storage_policy_rehearsal.memberships for select to authenticated
+using (user_id=(select auth.uid()));
+create policy member_order_read
+on storage_policy_rehearsal.orders for select to authenticated
+using (
+  exists (
+    select 1 from storage_policy_rehearsal.memberships m
+    where m.company_id=orders.company_id
+      and m.user_id=(select auth.uid())
+      and m.active
+      and (m.role='owner' or orders.assigned_to=m.user_id)
+  )
+);
+grant select on storage_policy_rehearsal.memberships, storage_policy_rehearsal.orders to authenticated;
+
 alter table storage_policy_rehearsal.objects enable row level security;
 create policy tenant_assigned_object_read
 on storage_policy_rehearsal.objects for select to authenticated
