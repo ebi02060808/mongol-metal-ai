@@ -109,6 +109,18 @@ test("PDF delivery rejects ambiguous or traversal metadata without side effects"
   assert.equal(result.reason, "quote_pdf_metadata_missing_or_ambiguous");
   assert.deepEqual(calls, []);
 });
+test("PDF delivery rejects a missing secret reference before reading or sending", async () => {
+  const calls = [];
+  const result = await runQuotePdfDeliveryBoundary({
+    member: admin, connection: { ...connection, credential_secret_ref: null }, orderId: "order-a",
+    loadDeliveryRecords: async () => { calls.push("load"); return { orders, sessions, photos, quotePdfs }; },
+    downloadPdf: async () => { calls.push("download"); return Buffer.from("pdf"); },
+    resolvePageCredential: async () => { calls.push("credential"); return "token"; },
+    sendPdf: async () => { calls.push("send"); }
+  });
+  assert.equal(result.reason, "page_credential_unavailable");
+  assert.deepEqual(calls, []);
+});
 test("revoked Page connection prevents repository, storage, credential, and Meta operations", async () => {
   const calls = [];
   const revoked = { ...connection, status: "revoked" };
