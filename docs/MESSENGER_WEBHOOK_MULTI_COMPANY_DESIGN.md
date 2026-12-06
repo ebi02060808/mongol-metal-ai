@@ -84,3 +84,26 @@ These are source-code findings, not a live webhook test.
 ## Not changed
 
 No production webhook code, database schema, RLS policies, tokens, Meta settings, storage objects, existing customer data, or deployment was changed. This design and its tests do not prove live Meta signature verification or production tenant isolation.
+
+## Status correction — 2026-12-06
+
+This section supersedes any conflicting statements in the historical findings above.
+
+A later source review confirms that the current branch has added request authentication and bounded raw-body parsing:
+
+- `api/webhook.js` calls `verifyAndParseMetaWebhookRequest` with the server-side `META_APP_SECRET` before using the parsed payload.
+- `lib/meta-webhook-request.js` reads raw request-stream bytes, rejects missing/invalid signatures, checks the body size (default 1 MiB), verifies the HMAC before JSON parsing, and rejects malformed JSON.
+- The current handler logs the number of entries rather than logging the full webhook body.
+- Contract tests in `tests/meta-webhook-request.test.js` cover valid chunked raw bytes, missing/invalid signatures, oversized bodies, malformed content length, unavailable raw streams, and signed malformed JSON.
+
+Therefore, the historical statements that POST currently skips signature verification and logs the complete webhook body are no longer current. They describe an earlier revision and must not be used as findings about this branch's present code.
+
+The following production blockers remain confirmed in the current branch:
+
+1. The webhook still sends messages and files through the single global `PAGE_ACCESS_TOKEN`; it does not select a Page credential using a verified, trusted Page connection.
+2. The handler still processes `entry.messaging` directly and does not resolve each Page ID to exactly one active company before performing data access or side effects.
+3. Legacy session lookup remains keyed by `sender_id` alone, and legacy photo/order/PDF operations are not consistently scoped by trusted `company_id` plus `page_connection_id`.
+4. PDF postback and quick-reply paths query orders using sender ID without a trusted Page/company boundary.
+5. The pure Page-routing, tenant-graph, and event-normalization helpers remain unconnected to the production webhook path.
+
+This correction is a documentation-only update. It does not alter the webhook, credentials, Supabase schema/data, Meta settings, or deployment. Signature contract tests do not prove that the deployed Vercel runtime preserves raw request bytes or that the live Meta webhook is correctly configured; those require a separately authorized integration/deployment verification.
