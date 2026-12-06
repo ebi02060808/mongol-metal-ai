@@ -8,9 +8,9 @@ Static review only, based on the current branch source. No production route code
 
 ### api/send-quote-pdf.js
 
-- The Supabase client is created at module import from SUPABASE_URL and SUPABASE_SECRET_KEY. This prevents straightforward import-time tests without configuring environment and creates a shared module-level client.
-- Authentication, membership lookup, order lookup/creation, legacy phone-to-sender matching, Storage download/upload, and Meta delivery are in one handler.
-- Meta delivery reads the global PAGE_ACCESS_TOKEN directly in helper functions and in the confirmation-text call.
+- The route now exports createSendQuotePdfHandler, which accepts an injected Supabase client, environment object, Meta fetch function, logger, and clock. The default export lazily creates and reuses the legacy Supabase client and wires the same process environment, global fetch, and console logger. This permits isolated route tests without live credentials.
+- Authentication, membership lookup, order lookup/creation, legacy phone-to-sender matching, Storage download/upload, and Meta delivery remain in one handler factory.
+- Meta delivery still reads PAGE_ACCESS_TOKEN from the injected environment object; the default route supplies process.env. This is intentionally preserved legacy single-Page behavior, not a tenant-aware Page credential resolver.
 - The legacy sender lookup combines phone-matched rows from owner orders and all messenger_sessions; it does not constrain by verified Page connection or company.
 - A route factory can inject dependencies without changing the default route contract, but doing so alone does not make the existing phone matching or global Page token safe for multiple companies.
 
@@ -35,4 +35,4 @@ Static review only, based on the current branch source. No production route code
 
 - The new mock test file covers the signature-probe production guard, method guard, missing secret, invalid/valid signature metadata response, and the isolated PDF delivery boundary success, employee assignment denial, storage failure, and provider failure.
 - CI run #231: Node tests 416 passed, 0 failed; PostgreSQL privilege rehearsal passed.
-- These are mock/unit-level results only. They do not verify live Supabase Storage policies, signed URLs, Meta Graph API, real Page credentials, webhook delivery, or deployed raw-body handling.
+- The PDF route factory has additional mock route coverage. CI run #233: Node tests 422 passed, 0 failed; PostgreSQL privilege rehearsal passed. These are mock/unit-level results only. They do not verify live Supabase Storage policies, signed URLs, Meta Graph API, real Page credentials, webhook delivery, or deployed raw-body handling.
