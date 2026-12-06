@@ -10,14 +10,14 @@ Status: isolated mock boundaries and tests; production API routes unchanged.
 - The authenticated member must belong to the same company as the active Page connection.
 - Repository reads receive company ID, Page connection ID, Page ID, and exact order ID as required filters.
 - Returned records are revalidated by the pure tenant record resolver.
-- Employee assignment is checked before any signed URL is created.
+- Membership must be explicitly active; employee assignment is checked before any signed URL is created.
 - Only exact database-returned storage paths associated with the requested order are signed.
 
 ## Quote PDF delivery contract
 - The active Page connection and company membership are checked before reads.
 - Exactly one tenant/Page/order-scoped PDF metadata row must exist.
 - Exactly one Messenger sender must be linked to the same tenant, Page, and order.
-- The Page credential is resolved from the trusted connection secret reference.
+- The Page credential is resolved from the trusted connection secret reference; a missing reference blocks delivery.
 - The PDF download and Meta send happen only after all ownership and recipient checks pass.
 - There is no caller-supplied sender ID, phone, order number, storage path, or global token fallback.
 
