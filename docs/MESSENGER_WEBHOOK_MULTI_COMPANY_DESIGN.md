@@ -109,3 +109,12 @@ The following production blockers remain confirmed in the current branch:
 5. The pure Page-routing, tenant-graph, and event-normalization helpers remain unconnected to the production webhook path.
 
 This correction is a documentation-only update. It does not alter the webhook, credentials, Supabase schema/data, Meta settings, or deployment. Signature contract tests do not prove that the deployed Vercel runtime preserves raw request bytes or that the live Meta webhook is correctly configured; those require a separately authorized integration/deployment verification.
+
+
+## Tenant-scoped read resolver contract — 2026-12-06
+
+`lib/messenger-tenant-record-resolver.js` adds a pure read-side contract for future order, session, and photo handlers. It accepts a verified active Page-connection record and filters records by exact `company_id` and `page_connection_id` links. Sessions linked to orders outside that company are excluded; photos must match the tenant session and its exact order. Rows without explicit tenant ownership are excluded rather than inferred from sender ID, phone, or order number. Duplicate tenant order/session IDs fail closed.
+
+`tests/messenger-tenant-record-resolver.test.js` covers two companies sharing the same order number, sender ID, and phone; legacy rows without tenant keys; cross-company order/session/photo links; inactive or incomplete connection input; and duplicate IDs.
+
+This is a pure helper only. The caller must authenticate/verify the webhook, load the Page connection from trusted server-side storage, and perform database-side tenant filtering/RLS. The helper is not imported by production API routes, does not query Supabase, and does not make the legacy schema tenant-safe. No schema, RLS, credentials, Meta settings, or production data were changed.
