@@ -8,8 +8,8 @@ const orders = [
   { id: "order-b", company_id: "co-b", order_number: "MP-100" }
 ];
 const sessions = [
-  { id: "session-a", company_id: "co-a", page_connection_id: "pc-a", sender_id: "same-sender", phone: "same-phone", order_id: "order-a" },
-  { id: "session-b", company_id: "co-b", page_connection_id: "pc-b", sender_id: "same-sender", phone: "same-phone", order_id: "order-b" },
+  { id: "session-a", company_id: "co-a", page_connection_id: "pc-a", page_id: "page-a", sender_id: "same-sender", phone: "same-phone", order_id: "order-a" },
+  { id: "session-b", company_id: "co-b", page_connection_id: "pc-b", page_id: "page-b", sender_id: "same-sender", phone: "same-phone", order_id: "order-b" },
   { id: "legacy", sender_id: "same-sender", phone: "same-phone", order_id: "order-a" }
 ];
 const photos = [
@@ -44,7 +44,7 @@ test("session linked to an order outside the verified company is excluded", () =
     verifiedConnection: connectionA,
     orders,
     sessions: [...sessions, {
-      id: "cross-session", company_id: "co-a", page_connection_id: "pc-a",
+      id: "cross-session", company_id: "co-a", page_connection_id: "pc-a", page_id: "page-a",
       sender_id: "other", order_id: "order-b"
     }],
     photos
