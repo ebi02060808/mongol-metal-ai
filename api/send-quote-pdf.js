@@ -1,11 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } }
-);
+let defaultSupabaseClient;
+
+function getDefaultSupabaseClient() {
+  if (!defaultSupabaseClient) {
+    defaultSupabaseClient = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SECRET_KEY,
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    );
+  }
+  return defaultSupabaseClient;
+}
 
 function normalizePhone(value) {
   let digits = String(value || "").replace(/\D/g, "");
@@ -13,25 +20,25 @@ function normalizePhone(value) {
   return digits;
 }
 
-function createOrderNumber(requestId) {
+function createOrderNumber(requestId, currentDate = new Date()) {
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Ulaanbaatar",
     year: "numeric",
     month: "2-digit",
     day: "2-digit"
-  }).format(new Date()).replace(/-/g, "");
+  }).format(currentDate).replace(/-/g, "");
   return "MM-" + date + "-" + requestId.replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
-async function sendFileAttachment(senderId, fileBuffer, fileName) {
+async function sendFileAttachment(senderId, fileBuffer, fileName, { fetchImpl, pageAccessToken }) {
   const form = new FormData();
   form.append("message", JSON.stringify({
     attachment: { type: "file", payload: { is_reusable: true } }
   }));
   form.append("filedata", new Blob([fileBuffer], { type: "application/pdf" }), fileName);
 
-  const uploadResponse = await fetch(
-    "https://graph.facebook.com/v26.0/me/message_attachments?access_token=" + process.env.PAGE_ACCESS_TOKEN,
+  const uploadResponse = await fetchImpl(
+    "https://graph.facebook.com/v26.0/me/message_attachments?access_token=" + pageAccessToken,
     { method: "POST", body: form }
   );
   const uploadResult = await uploadResponse.json();
@@ -39,8 +46,8 @@ async function sendFileAttachment(senderId, fileBuffer, fileName) {
     throw new Error(uploadResult.error?.message || "PDF Messenger-т байршуулагдсангүй.");
   }
 
-  const sendResponse = await fetch(
-    "https://graph.facebook.com/v26.0/me/messages?access_token=" + process.env.PAGE_ACCESS_TOKEN,
+  const sendResponse = await fetchImpl(
+    "https://graph.facebook.com/v26.0/me/messages?access_token=" + pageAccessToken,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -75,7 +82,15 @@ function decodePdf(value) {
   return buffer;
 }
 
-export default async function handler(req, res) {
+export function createSendQuotePdfHandler({
+  supabaseClient,
+  env = process.env,
+  fetchImpl = fetch,
+  logger = console,
+  now = () => new Date()
+} = {}) {
+  if (!supabaseClient) throw new TypeError("supabaseClient is required");
+  return async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "POST хүсэлт шаардлагатай." });
   }
@@ -85,7 +100,7 @@ export default async function handler(req, res) {
     const accessToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (!accessToken) return res.status(401).json({ error: "Нэвтрэх эрх олдсонгүй." });
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser(accessToken);
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(accessToken);
     if (authError || !user) return res.status(401).json({ error: "Нэвтрэлт хүчингүй байна." });
 
     const { data: member, error: memberError } = await supabase
@@ -100,7 +115,7 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: "Үнийн санал захиалга болгох, Messenger-ээр илгээх захиалга үүсгэх эрхгүй байна." });
     }
 
-    if (!process.env.PAGE_ACCESS_TOKEN) {
+    if (!env.PAGE_ACCESS_TOKEN) {
       return res.status(500).json({ error: "Messenger-ийн Page тохиргоо олдсонгүй." });
     }
 
@@ -158,7 +173,7 @@ export default async function handler(req, res) {
     const sizeSummary = items.map(item =>
       item.width + "м × " + item.height + "м (" + item.quantity + "ш)"
     ).join("; ");
-    const orderNumber = createOrderNumber(requestId);
+    const orderNumber = createOrderNumber(requestId, now());
     const filePath = ownerUserId + "/quote-" + requestId + ".pdf";
 
     // Ижил хүсэлтийг дахин илгээхэд давхар захиалга үүсгэхгүй.
@@ -236,13 +251,13 @@ export default async function handler(req, res) {
 
     // Өмнөх оролдлогоор файл байршуулсан эсэхийг шалгаад байхгүй бол байршуулна.
     let pdfToSend = pdfBuffer;
-    const { data: storedPdf, error: storedPdfError } = await supabase.storage
+    const { data: storedPdf, error: storedPdfError } = await supabaseClient.storage
       .from("quote-pdfs")
       .download(filePath);
     if (storedPdf && !storedPdfError) {
       pdfToSend = Buffer.from(await storedPdf.arrayBuffer());
     } else {
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await supabaseClient.storage
         .from("quote-pdfs")
         .upload(filePath, pdfBuffer, {
           contentType: "application/pdf",
@@ -255,10 +270,11 @@ export default async function handler(req, res) {
       await sendFileAttachment(
         senderId,
         pdfToSend,
-        "Mongol-Metal-Quote-" + order.messenger_order_number + ".pdf"
+        "Mongol-Metal-Quote-" + order.messenger_order_number + ".pdf",
+        { fetchImpl, pageAccessToken: env.PAGE_ACCESS_TOKEN }
       );
     } catch (sendError) {
-      console.error("Messenger quote PDF send failed:", sendError.message);
+      logger.error("Messenger quote PDF send failed:", sendError.message);
       return res.status(502).json({
         success: false,
         saved: true,
@@ -268,8 +284,8 @@ export default async function handler(req, res) {
     }
 
     try {
-      const textResponse = await fetch(
-        "https://graph.facebook.com/v26.0/me/messages?access_token=" + process.env.PAGE_ACCESS_TOKEN,
+      const textResponse = await fetchImpl(
+        "https://graph.facebook.com/v26.0/me/messages?access_token=" + env.PAGE_ACCESS_TOKEN,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -279,9 +295,9 @@ export default async function handler(req, res) {
           })
         }
       );
-      if (!textResponse.ok) console.error("Messenger quote PDF confirmation text failed.");
+      if (!textResponse.ok) logger.error("Messenger quote PDF confirmation text failed.");
     } catch (textError) {
-      console.error("Messenger quote PDF confirmation text failed:", textError.message);
+      logger.error("Messenger quote PDF confirmation text failed:", textError.message);
     }
 
     return res.status(200).json({
@@ -291,10 +307,21 @@ export default async function handler(req, res) {
       message: "Үнийн саналын PDF Messenger-ээр илгээгдэж, захиалгад хадгалагдлаа."
     });
   } catch (error) {
-    console.error("send-quote-pdf error:", error.message);
+    logger.error("send-quote-pdf error:", error.message);
     return res.status(500).json({
       error: "PDF илгээхэд серверийн алдаа гарлаа. Дахин оролдоно уу.",
       orderId: createdOrderId
     });
   }
+  };
+}
+
+export default async function handler(req, res) {
+  const handler = createSendQuotePdfHandler({
+    supabaseClient: getDefaultSupabaseClient(),
+    env: process.env,
+    fetchImpl: fetch,
+    logger: console
+  });
+  return handler(req, res);
 }
