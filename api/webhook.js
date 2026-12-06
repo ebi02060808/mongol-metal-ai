@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { verifyAndParseMetaWebhookRequest } from "../lib/meta-webhook-request.js";
 import { verifyMetaWebhookHandshake } from "../lib/meta-webhook-handshake.js";
 import { classifyMetaWebhookPayload } from "../lib/meta-webhook-payload-gate.js";
+import { selectProcessableMetaWebhookEvents } from "../lib/meta-webhook-event-selection.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
@@ -623,7 +624,7 @@ export default async function handler(req, res) {
   console.info("Messenger webhook received:", { entryCount: body.entry.length });
 
   for (const entry of body.entry) {
-    for (const event of entry.messaging || []) {
+    for (const event of selectProcessableMetaWebhookEvents([entry])) {
 
       if (!event.sender) {
         continue;
