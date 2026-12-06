@@ -53,6 +53,19 @@ test("session linked to an order outside the verified company is excluded", () =
   assert.deepEqual(result.sessions.map(row => row.id), ["session-a"]);
 });
 
+test("session Page ID must match the verified Page connection", () => {
+  const result = resolveMessengerTenantRecords({
+    verifiedConnection: connectionA,
+    orders,
+    sessions: [...sessions, {
+      id: "spoofed-page-session", company_id: "co-a", page_connection_id: "pc-a",
+      page_id: "page-b", sender_id: "spoofed", order_id: "order-a"
+    }],
+    photos
+  });
+  assert.deepEqual(result.sessions.map(row => row.id), ["session-a"]);
+});
+
 test("photo must match the tenant session and its exact order", () => {
   const result = resolveMessengerTenantRecords({
     verifiedConnection: connectionA,
@@ -66,10 +79,23 @@ test("photo must match the tenant session and its exact order", () => {
   assert.deepEqual(result.photos.map(row => row.id), ["photo-a"]);
 });
 
+test("photo object path must stay within its company and order prefix", () => {
+  const result = resolveMessengerTenantRecords({
+    verifiedConnection: connectionA,
+    orders,
+    sessions,
+    photos: [...photos,
+      { id: "path-traversal", company_id: "co-a", session_id: "session-a", order_id: "order-a", storage_path: "co-a/orders/order-a/../secret.jpg" },
+      { id: "wrong-prefix", company_id: "co-a", session_id: "session-a", order_id: "order-a", storage_path: "co-b/orders/order-a/photo.jpg" }
+    ]
+  });
+  assert.deepEqual(result.photos.map(row => row.id), ["photo-a"]);
+});
+
 test("inactive or incomplete verified connection fails closed", () => {
   for (const verifiedConnection of [
     { ...connectionA, status: "inactive" },
-    { id: "pc-a", status: "active" },
+    { id: "pc-a", status: "active", company_id: "co-a" },
     null
   ]) {
     const result = resolveMessengerTenantRecords({
