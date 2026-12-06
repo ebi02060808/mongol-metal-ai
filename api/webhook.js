@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { verifyAndParseMetaWebhookRequest } from "../lib/meta-webhook-request.js";
 import { verifyMetaWebhookHandshake } from "../lib/meta-webhook-handshake.js";
+import { classifyMetaWebhookPayload } from "../lib/meta-webhook-payload-gate.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
@@ -606,19 +607,17 @@ export default async function handler(req, res) {
     return res.status(verifiedRequest.status).send("Invalid webhook request");
   }
 
-  const body = verifiedRequest.payload;
+  const payloadGate = classifyMetaWebhookPayload(verifiedRequest.payload);
 
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return res.status(400).send("Invalid webhook payload");
+  if (!payloadGate.ok) {
+    return res.status(payloadGate.status).send("Invalid webhook payload");
   }
 
-  if (body.object !== "page") {
+  if (!payloadGate.process) {
     return res.status(200).send("EVENT_RECEIVED");
   }
 
-  if (!Array.isArray(body.entry)) {
-    return res.status(400).send("Invalid webhook payload");
-  }
+  const body = verifiedRequest.payload;
 
   // Хэрэглэгчийн нэр, утас, мессежийн агуулгыг логт хэвлэхгүй.
   console.info("Messenger webhook received:", { entryCount: body.entry.length });
