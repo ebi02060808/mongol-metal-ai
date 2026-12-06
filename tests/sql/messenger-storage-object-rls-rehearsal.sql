@@ -99,7 +99,7 @@ using (
 grant select on storage_policy_rehearsal.objects to authenticated;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$
 declare n integer;
 begin
@@ -107,7 +107,7 @@ begin
  if n<>2 then raise exception 'owner should read only two active-company objects; got %',n; end if;
 end $$;
 
-select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 do $$
 declare n integer;
 begin
@@ -117,7 +117,7 @@ begin
  then raise exception 'revoked Page object was visible'; end if;
 end $$;
 
-select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
 do $$
 declare n integer;
 begin
@@ -125,7 +125,7 @@ begin
  if n<>0 then raise exception 'unassigned employee should read no objects; got %',n; end if;
 end $$;
 
-select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$
 declare n integer;
 begin
