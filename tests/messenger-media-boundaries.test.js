@@ -43,7 +43,15 @@ test("photo read never signs when member belongs to another company", async () =
   assert.equal(result.reason, "unauthorized_tenant_or_page");
   assert.equal(queried, false); assert.equal(signed, false);
 });
-test("assigned employee can sign photos for their own order", async () => {\n  const result = await runMessengerPhotoReadBoundary({\n    member: employee, connection, orderId: "order-a", loadRows,\n    createSignedUrl: async path => "signed:" + path\n  });\n  assert.equal(result.ok, true);\n  assert.deepEqual(result.photos.map(photo => photo.id), ["photo-a"]);\n});\ntest("employee cannot sign photos for an unassigned order", async () => {
+test("assigned employee can sign photos for their own order", async () => {
+  const result = await runMessengerPhotoReadBoundary({
+    member: employee, connection, orderId: "order-a", loadRows,
+    createSignedUrl: async path => "signed:" + path
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.photos.map(photo => photo.id), ["photo-a"]);
+});
+test("employee cannot sign photos for an unassigned order", async () => {
   let signed = false;
   const result = await runMessengerPhotoReadBoundary({
     member: { ...employee, user_id: "staff-other" }, connection, orderId: "order-a", loadRows,
