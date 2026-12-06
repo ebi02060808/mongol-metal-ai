@@ -85,3 +85,24 @@ test("allows duplicate Messenger order numbers across companies when IDs preserv
  assert.equal(x.photos[0].session_id,"session-a");
  assert.equal(x.photos[1].session_id,"session-b");
 });
+
+
+test("rejects empty and dot-segment photo object paths",()=>{
+ const cases=[
+  "co-a/orders/order-a/",
+  "co-a/orders/order-a//photo.jpg",
+  "co-a/orders/order-a/./photo.jpg",
+  "co-a/orders/order-a/../photo.jpg"
+ ];
+ for(const storage_path of cases){
+  const x=valid();
+  x.photos=[{...photos[0],storage_path}];
+  assert.equal(validateMessengerTenantGraph(x).reason,"photo_storage_path_invalid",storage_path);
+ }
+});
+
+test("allows harmless double dots inside a photo filename",()=>{
+ const x=valid();
+ x.photos=[{...photos[0],storage_path:"co-a/orders/order-a/photo..jpg"}];
+ assert.equal(validateMessengerTenantGraph(x).ok,true);
+});
