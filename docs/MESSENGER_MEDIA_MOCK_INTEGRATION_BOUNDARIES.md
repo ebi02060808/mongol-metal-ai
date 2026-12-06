@@ -28,3 +28,12 @@ Status: isolated mock boundaries and tests; production API routes unchanged.
 - Current `api/send-quote-pdf.js` still uses phone-based sender resolution and global `PAGE_ACCESS_TOKEN`.
 - Do not enable multi-company mode or describe the active routes as multi-company safe.
 - Production schema, data, storage, Meta configuration, credentials, and deployment are unchanged.
+
+## Synthetic PostgreSQL Storage-object RLS rehearsal
+
+- CI run [47607734443](https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47607734443) completed successfully on 2026-12-06.
+- Both `node-tests` and `postgres-privilege-rehearsal` passed.
+- The PostgreSQL rehearsal uses an isolated disposable database and synthetic `storage_policy_rehearsal` tables. It exercises owner, assigned employee, unassigned employee, cross-company owner, and revoked-Page visibility expectations.
+- JWT subject claims are set at session scope for this SQL script so each simulated authenticated session retains its identity across statements.
+- This is still only a synthetic metadata/RLS rehearsal. It does not create or query Supabase's real `storage.objects`, call the Storage API, create signed URLs, or validate hosted-project policies.
+- No production Supabase schema, data, policies, Storage objects, credentials, Meta configuration, or deployment were changed.
