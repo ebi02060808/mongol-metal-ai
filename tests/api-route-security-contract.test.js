@@ -90,7 +90,7 @@ test("work progress route checks authentication, owner scope, assignment, and ex
 });
 
 test("quote PDF route authenticates, checks order-creation capability, and scopes orders to owner", () => {
-  assert.match(quotePdfRoute, /supabase\.auth\.getUser\(accessToken\)/);
+  assert.match(quotePdfRoute, /supabaseClient\.auth\.getUser\(accessToken\)/);
   assert.match(quotePdfRoute, /member\.can_create_orders !== true/);
   assert.match(quotePdfRoute, /\.eq\("user_id", ownerUserId\)/);
   assert.match(quotePdfRoute, /decodePdf\(body\.pdfBase64\)/);
