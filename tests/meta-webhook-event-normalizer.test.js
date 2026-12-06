@@ -128,3 +128,52 @@ test("message events without a stable Meta message ID do not get a fabricated ke
   assert.equal(result.events[0].messageId, null);
   assert.equal(result.events[0].idempotencyKey, null);
 });
+
+
+test("does not expose attachment URLs, payloads, or arbitrary provider fields", () => {
+  const result = normalizeMetaMessengerEvents({
+    entry: [{
+      id: "page-1",
+      messaging: [message({
+        message: {
+          mid: "mid.private",
+          text: "customer text",
+          attachments: [{ type: "image", payload: { url: "https://private.example/photo.jpg" } }]
+        },
+        private_provider_field: "must-not-leak"
+      })]
+    }]
+  });
+  assert.equal(result.ok, true);
+  const serialized = JSON.stringify(result);
+  for (const secret of ["customer text", "private.example", "must-not-leak"]) {
+    assert.equal(serialized.includes(secret), false);
+  }
+});
+
+test("rejects the entire batch when a later entry has a mismatched recipient", () => {
+  const result = normalizeMetaMessengerEvents({
+    entry: [
+      { id: "page-1", messaging: [message()] },
+      { id: "page-2", messaging: [message({ recipient: { id: "page-spoofed" } })] }
+    ]
+  });
+  assert.deepEqual(result, { ok: false, reason: "page_recipient_mismatch" });
+});
+
+test("keeps multiple events from one Page scoped to that Page", () => {
+  const result = normalizeMetaMessengerEvents({
+    entry: [{
+      id: "page-1",
+      messaging: [
+        message({ message: { mid: "mid.first" } }),
+        message({ message: { mid: "mid.second" } })
+      ]
+    }]
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.events.map(event => event.idempotencyKey), [
+    "page:page-1:message:mid.first",
+    "page:page-1:message:mid.second"
+  ]);
+});
