@@ -22,3 +22,11 @@ test("Meta adapter construction is lazy, so importing the route does not require
   assert.ok(firstHandler > construction);
   assert.match(source.slice(factoryStart, construction), /if \(!metaMessengerClient\)/);
 });
+
+test("Supabase route client is lazy and does not construct a live client during module import", () => {
+  assert.match(source, /import \{ createLazySupabaseClient \} from "\.\.\/lib\/lazy-supabase-client\.js";/);
+  assert.match(source, /const supabase = createLazySupabaseClient\(\{/);
+  assert.match(source, /createClientImpl: createClient/);
+  assert.match(source, /key: process\.env\.SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(source, /const supabase = createClient\(/);
+});
