@@ -38,3 +38,13 @@ test("webhook route delegates quote PDF generation to the injectable PDF builder
   assert.match(source, /timeoutSignalFactory: milliseconds => AbortSignal\.timeout\(milliseconds\)/);
   assert.doesNotMatch(source, /async function buildMessengerQuotePdf\(/);
 });
+
+test("webhook route delegates Storage calls to the injectable adapter", () => {
+  assert.match(source, /import \{ createMessengerStorageAdapter \} from "\.\.\/lib\/messenger-storage-adapter\.js";/);
+  assert.match(source, /const messengerStorage = createMessengerStorageAdapter\(\{/);
+  assert.match(source, /getStorage: \(\) => supabase\.storage/);
+  assert.doesNotMatch(source, /supabase\.storage\s*\.from/);
+  assert.match(source, /messengerStorage\.download\("quote-pdfs",/);
+  assert.match(source, /messengerStorage\.upload\("quote-pdfs",/);
+  assert.match(source, /messengerStorage\.upload\("messenger-photos",/);
+});
