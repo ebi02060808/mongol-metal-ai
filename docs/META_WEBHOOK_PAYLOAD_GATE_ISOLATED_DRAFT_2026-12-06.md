@@ -31,3 +31,24 @@ The event selector is a boundary around event eligibility, not a full dependency
 ## No live operations
 
 No production Supabase data/schema/settings, Meta Graph API, Page token, Storage, QPay, or Vercel runtime was accessed. No deployment or production configuration change was performed.
+
+## Messenger transport adapter extraction — 2026-12-07
+
+- Added `lib/meta-messenger-client.js`, a server-side transport adapter with injected `fetch`, Page access token, logger, FormData, and Blob dependencies.
+- Moved the existing text-message and PDF attachment upload/send transport behavior behind this adapter.
+- `api/webhook.js` now delegates `sendMessage` and `sendFileAttachment` through a lazily initialized adapter. Lazy initialization preserves route import behavior when production credentials are absent in isolated tests.
+- The adapter tests use synthetic credentials, mock fetch responses, and in-memory PDF bytes. They do not call Meta.
+- The adapter preserves the current single global Page token model. It is not a per-company credential resolver and does not enable multi-company production operation.
+- PDF generation, font download, Supabase queries/storage, event business logic, and the main route handler still use existing module-level/global dependencies. Those are not yet dependency-injected.
+
+### CI #258
+
+https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47852121784
+
+- Node tests: 455 passed, 0 failed.
+- API/library syntax, exact dependency install/tree verification, and production dependency audit passed.
+- PostgreSQL synthetic privilege, tenant RLS, Messenger media, outbox, and QPay rehearsal steps passed.
+
+### Verification scope
+
+This is a narrow transport-adapter extraction, not a complete route factory. Route wiring is verified with static source tests; adapter behavior is exercised with injected mock dependencies. No live Supabase, Meta Graph API, Page token, Storage, QPay, or Vercel runtime was accessed. No production configuration or deployment was changed.
