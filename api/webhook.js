@@ -6,10 +6,12 @@ import { verifyMetaWebhookHandshake } from "../lib/meta-webhook-handshake.js";
 import { classifyMetaWebhookPayload } from "../lib/meta-webhook-payload-gate.js";
 import { selectProcessableMetaWebhookEvents } from "../lib/meta-webhook-event-selection.js";
 import { createMetaMessengerClient } from "../lib/meta-messenger-client.js";
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY
-);
+import { createLazySupabaseClient } from "../lib/lazy-supabase-client.js";
+const supabase = createLazySupabaseClient({
+  createClientImpl: createClient,
+  url: process.env.SUPABASE_URL,
+  key: process.env.SUPABASE_SECRET_KEY
+});
 
 const priceList = {
   "Металл цонх, давхар шилтэй": 420000,
