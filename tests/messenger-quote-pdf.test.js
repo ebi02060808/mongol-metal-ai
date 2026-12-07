@@ -12,6 +12,9 @@ function makeJsPdfModule(outputBytes = 1600) {
     setFillColor(...args) { calls.push(["setFillColor", ...args]); }
     rect(...args) { calls.push(["rect", ...args]); }
     setTextColor(...args) { calls.push(["setTextColor", ...args]); }
+    setDrawColor(...args) { calls.push(["setDrawColor", ...args]); }
+    line(...args) { calls.push(["line", ...args]); }
+    addPage(...args) { calls.push(["addPage", ...args]); }
     setFontSize(...args) { calls.push(["setFontSize", ...args]); }
     text(...args) { calls.push(["text", ...args]); }
     splitTextToSize(...args) { calls.push(["splitTextToSize", ...args]); return args[0]; }
