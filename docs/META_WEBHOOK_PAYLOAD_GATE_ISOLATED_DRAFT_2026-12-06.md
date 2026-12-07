@@ -96,3 +96,13 @@ https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47854361683
 ### No live operations
 
 All PDF tests used mock font responses and an in-memory fake jsPDF implementation. No CDN fetch, live PDF creation, Supabase Storage access, Meta API call, Page token use, QPay activity, production data/configuration change, or deployment was performed.
+
+
+## Supabase Storage adapter boundary — 2026-12-08
+
+- Added `lib/messenger-storage-adapter.js`, an injectable wrapper for Storage `download` and `upload` operations.
+- The adapter resolves its storage client only when an operation runs and passes existing bucket names, object paths, bytes, options, and provider result/error behavior through unchanged.
+- `api/webhook.js` now delegates legacy quote-PDF downloads/uploads and Messenger photo uploads through this adapter. Existing bucket names (`quote-pdfs`, `messenger-photos`) and path conventions are preserved.
+- Unit tests use an in-memory fake Storage client and synthetic bytes. Route source tests assert there are no remaining direct `supabase.storage.from(...)` chains.
+- This is an adapter seam only: it does not add tenant scoping, change RLS, validate legacy object ownership, alter bucket policies, or enable multi-company operation. Existing route-level order/session queries and global Page-token behavior remain unchanged.
+- No live Storage calls, production data/settings changes, Meta calls, payment activity, or deployment were performed.
