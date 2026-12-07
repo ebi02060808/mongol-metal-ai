@@ -8,10 +8,15 @@ import { selectProcessableMetaWebhookEvents } from "../lib/meta-webhook-event-se
 import { createMetaMessengerClient } from "../lib/meta-messenger-client.js";
 import { createLazySupabaseClient } from "../lib/lazy-supabase-client.js";
 import { createMessengerQuotePdfBuilder } from "../lib/messenger-quote-pdf.js";
+import { createMessengerStorageAdapter } from "../lib/messenger-storage-adapter.js";
 const supabase = createLazySupabaseClient({
   createClientImpl: createClient,
   url: process.env.SUPABASE_URL,
   key: process.env.SUPABASE_SECRET_KEY
+});
+
+const messengerStorage = createMessengerStorageAdapter({
+  getStorage: () => supabase.storage
 });
 
 const buildMessengerQuotePdf = createMessengerQuotePdfBuilder({
@@ -143,9 +148,7 @@ async function sendOrderQuoteDetails(senderId, orderId) {
   // мөрүүдээс шинээр үүсгэж Storage-д хадгалаад Messenger-ээр илгээнэ.
   let pdfBuffer = null;
   if (order.quote_pdf_path) {
-    const { data: existingPdf, error: existingPdfError } = await supabase.storage
-      .from("quote-pdfs")
-      .download(order.quote_pdf_path);
+    const { data: existingPdf, error: existingPdfError } = await messengerStorage.download("quote-pdfs", order.quote_pdf_path);
     if (existingPdf && !existingPdfError) {
       pdfBuffer = Buffer.from(await existingPdf.arrayBuffer());
     } else {
@@ -183,12 +186,10 @@ async function sendOrderQuoteDetails(senderId, orderId) {
 
       const pdfPath = order.quote_pdf_path ||
         String(order.user_id) + "/dashboard-messenger-" + String(order.id) + ".pdf";
-      const { error: uploadError } = await supabase.storage
-        .from("quote-pdfs")
-        .upload(pdfPath, pdfBuffer, {
-          contentType: "application/pdf",
-          upsert: true
-        });
+      const { error: uploadError } = await messengerStorage.upload("quote-pdfs", pdfPath, pdfBuffer, {
+        contentType: "application/pdf",
+        upsert: true
+      });
       if (uploadError) throw uploadError;
 
       const { error: pathUpdateError } = await supabase
@@ -354,12 +355,10 @@ async function saveMessengerPhoto(senderId, orderId, attachment) {
   const fileName =
     `${orderId}/${Date.now()}-${randomUUID()}.${extensions[contentType]}`;
 
-  const { error } = await supabase.storage
-    .from("messenger-photos")
-    .upload(fileName, imageBuffer, {
-      contentType,
-      upsert: false
-    });
+  const { error } = await messengerStorage.upload("messenger-photos", fileName, imageBuffer, {
+    contentType,
+    upsert: false
+  });
 
   if (error) {
     throw error;
@@ -478,9 +477,7 @@ export default async function handler(req, res) {
             continue;
           }
 
-          const { data: pdfFile, error: pdfDownloadError } = await supabase.storage
-            .from("quote-pdfs")
-            .download(quoteOrder.quote_pdf_path);
+          const { data: pdfFile, error: pdfDownloadError } = await messengerStorage.download("quote-pdfs", quoteOrder.quote_pdf_path);
 
           if (pdfDownloadError || !pdfFile) {
             console.error("Quote PDF download error:", pdfDownloadError);
@@ -570,9 +567,7 @@ if (messageText === "📄 PDF авах") {
     continue;
   }
 
-  const { data: pdfFile, error: pdfDownloadError } = await supabase.storage
-    .from("quote-pdfs")
-    .download(latestQuote.quote_pdf_path);
+  const { data: pdfFile, error: pdfDownloadError } = await messengerStorage.download("quote-pdfs", latestQuote.quote_pdf_path);
 
   if (pdfDownloadError || !pdfFile) {
     console.error("Quote PDF download error:", pdfDownloadError);
@@ -1699,9 +1694,10 @@ if (quoteOrderId) {
   if (!pdfPath) {
     try {
       const pdfBuffer = await buildMessengerQuotePdf(session, items, quoteOrderId);
-      const { error: pdfUploadError } = await supabase.storage
-        .from("quote-pdfs")
-        .upload(quoteFilePath, pdfBuffer, { contentType: "application/pdf", upsert: true });
+      const { error: pdfUploadError } = await messengerStorage.upload("quote-pdfs", quoteFilePath, pdfBuffer, {
+        contentType: "application/pdf",
+        upsert: true
+      });
       if (pdfUploadError) throw pdfUploadError;
       const { error: pdfPathError } = await supabase
         .from("orders")
