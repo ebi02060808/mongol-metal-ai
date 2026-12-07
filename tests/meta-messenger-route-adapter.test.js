@@ -14,9 +14,11 @@ test("webhook route imports and lazily constructs the injectable Messenger adapt
 });
 
 test("Meta adapter construction is lazy, so importing the route does not require live credentials", () => {
-  const construction = source.indexOf("metaMessengerClient = createMetaMessengerClient({");
+  const factoryStart = source.indexOf("function getMetaMessengerClient()");
+  const construction = source.indexOf("metaMessengerClient = createMetaMessengerClient({", factoryStart);
   const firstHandler = source.indexOf("export default async function handler");
-  assert.ok(construction > 0);
+  assert.ok(factoryStart > 0);
+  assert.ok(construction > factoryStart);
   assert.ok(firstHandler > construction);
-  assert.match(source.slice(construction, firstHandler), /if \(!metaMessengerClient\)/);
+  assert.match(source.slice(factoryStart, construction), /if \(!metaMessengerClient\)/);
 });
