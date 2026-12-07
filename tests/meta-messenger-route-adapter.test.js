@@ -30,3 +30,11 @@ test("Supabase route client is lazy and does not construct a live client during 
   assert.match(source, /key: process\.env\.SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(source, /const supabase = createClient\(/);
 });
+
+test("webhook route delegates quote PDF generation to the injectable PDF builder", () => {
+  assert.match(source, /import \{ createMessengerQuotePdfBuilder \} from "\.\.\/lib\/messenger-quote-pdf\.js";/);
+  assert.match(source, /const buildMessengerQuotePdf = createMessengerQuotePdfBuilder\(\{/);
+  assert.match(source, /loadJsPDF: \(\) => import\("jspdf"\)/);
+  assert.match(source, /timeoutSignalFactory: milliseconds => AbortSignal\.timeout\(milliseconds\)/);
+  assert.doesNotMatch(source, /async function buildMessengerQuotePdf\(/);
+});
