@@ -52,3 +52,22 @@ https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47852121784
 ### Verification scope
 
 This is a narrow transport-adapter extraction, not a complete route factory. Route wiring is verified with static source tests; adapter behavior is exercised with injected mock dependencies. No live Supabase, Meta Graph API, Page token, Storage, QPay, or Vercel runtime was accessed. No production configuration or deployment was changed.
+
+## Supabase client lazy-initialization boundary — 2026-12-07
+
+- Added `lib/lazy-supabase-client.js`, a small proxy that creates the supplied Supabase client only on first property access and caches the instance.
+- The helper validates the factory and required URL/key configuration only when the client is first used. It does not print or expose credential values.
+- `api/webhook.js` now uses this helper around the existing `createClient` import. Existing environment variable names and the legacy single-Page handler behavior are preserved.
+- Tests use a synthetic factory and fake client to verify deferred construction, one-time reuse, method receiver binding, missing configuration, missing factory, and invalid factory results.
+- A static route test verifies the route no longer creates the Supabase client at module import.
+- This is client-construction isolation only. It does not inject a request-scoped client into the webhook handler, replace service-role access, change RLS, or make the route tenant-safe.
+
+### CI #261
+
+https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47853371509
+
+- Verification is in progress at the time this note was written. Final test totals and job conclusions will be added only after the workflow completes.
+
+### No live operations
+
+No production Supabase reads or writes, schema/RLS/Auth/settings changes, Meta API calls, Page token use, Storage operations, QPay activity, or deployment were performed.
