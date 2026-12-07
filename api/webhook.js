@@ -46,16 +46,9 @@ function createOrderNumber() {
     day: "2-digit"
   }).format(now).replace(/-/g, "");
 
-  const randomPart = Math.floorlet metaMessengerClient;
-function getMetaMessengerClient() {
-  if (!metaMessengerClient) {
-    metaMessengerClient = createMetaMessengerClient({
-      fetchImpl: fetch,
-      accessToken: process.env.PAGE_ACCESS_TOKEN,
-      logger: console
-    });
-  }
-  return metaMessengerClient;
+  const randomPart = Math.floor(1000 + Math.random() * 9000);
+
+  return "MP-" + date + "-" + randomPart;
 }
 
 let metaMessengerClient;
