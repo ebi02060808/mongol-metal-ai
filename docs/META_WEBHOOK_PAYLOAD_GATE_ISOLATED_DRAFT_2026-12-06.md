@@ -66,7 +66,11 @@ This is a narrow transport-adapter extraction, not a complete route factory. Rou
 
 https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47853371509
 
-- Verification is in progress at the time this note was written. Final test totals and job conclusions will be added only after the workflow completes.
+- Node tests: 460 passed, 0 failed.
+- API/library JavaScript syntax check passed.
+- Exact locked dependency installation/tree verification passed.
+- Production dependency audit passed.
+- PostgreSQL synthetic privilege, tenant RLS, Page-scoped receipt, Messenger media/storage, outbox, and QPay rehearsal job passed.
 
 ### No live operations
 
