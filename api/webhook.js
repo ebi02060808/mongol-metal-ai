@@ -58,6 +58,18 @@ function getMetaMessengerClient() {
   return metaMessengerClient;
 }
 
+let metaMessengerClient;
+function getMetaMessengerClient() {
+  if (!metaMessengerClient) {
+    metaMessengerClient = createMetaMessengerClient({
+      fetchImpl: fetch,
+      accessToken: process.env.PAGE_ACCESS_TOKEN,
+      logger: console
+    });
+  }
+  return metaMessengerClient;
+}
+
 async function sendMessage(senderId, text) {
   return getMetaMessengerClient().sendMessage(senderId, text);
 }
