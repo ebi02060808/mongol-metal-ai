@@ -75,3 +75,24 @@ https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47853371509
 ### No live operations
 
 No production Supabase reads or writes, schema/RLS/Auth/settings changes, Meta API calls, Page token use, Storage operations, QPay activity, or deployment were performed.
+
+## Messenger quote PDF generation dependency boundary — 2026-12-07
+
+- Extracted the existing Mongolian quote PDF renderer into `lib/messenger-quote-pdf.js`.
+- The renderer now accepts injected font fetch, jsPDF loader, Buffer constructor, clock, and timeout-signal factory. The route wires the same existing runtime implementations, preserving the current PDF content and formatting.
+- Added mocked tests for successful PDF output and signature/size validation, failed font retrieval, malformed/undersized output, and missing dependencies.
+- Added a route source test verifying the handler delegates to the extracted builder.
+- This isolates PDF generation dependencies only. Font retrieval still uses the existing public CDN in production. Supabase Storage upload/download, order path updates, and Messenger delivery remain separate route operations and are not part of this helper.
+
+### CI #268
+
+https://github.com/ebi02060808/mongol-metal-ai/actions/runs/47854361683
+
+- Node tests: 466 passed, 0 failed.
+- API/library JavaScript syntax check passed.
+- Exact locked dependency installation/tree verification and production dependency audit passed.
+- PostgreSQL synthetic privilege, tenant RLS, Messenger media/storage, outbox, and QPay rehearsal job passed.
+
+### No live operations
+
+All PDF tests used mock font responses and an in-memory fake jsPDF implementation. No CDN fetch, live PDF creation, Supabase Storage access, Meta API call, Page token use, QPay activity, production data/configuration change, or deployment was performed.
