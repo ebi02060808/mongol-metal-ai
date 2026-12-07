@@ -57,9 +57,9 @@ test("PDF builder uses injected font fetcher, jsPDF loader, clock and signal", a
     timeoutSignalFactory: ms => { calls.push(["timeout", ms]); return "synthetic-signal"; }
   });
   const pdf = await build(session, items, 123);
-  assert.equal(calls[0][0], "fetch");
-  assert.equal(calls[0][2].signal, "synthetic-signal");
-  assert.deepEqual(calls[1], ["timeout", 20000]);
+  assert.deepEqual(calls[0], ["timeout", 20000]);
+  assert.equal(calls[1][0], "fetch");
+  assert.equal(calls[1][2].signal, "synthetic-signal");
   assert.deepEqual(calls[2], ["loadJsPDF"]);
   assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
   assert.ok(pdf.length >= 1000 && pdf.length <= 3 * 1024 * 1024);
