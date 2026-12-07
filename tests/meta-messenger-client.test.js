@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMetaMessengerClient } from "../lib/meta-messenger-client.js";
 
-function response(body, ok = true) {
-  return { ok, async json() { return body; } };
+function response(body, ok = true, status = ok ? 200 : 500) {
+  return { ok, status, async json() { return body; } };
 }
 
 test("sendMessage uses injected fetch and never needs a real Meta request", async () => {
@@ -31,12 +31,12 @@ test("sendMessage reports only HTTP status through injected logger on provider f
   const logs = [];
   const client = createMetaMessengerClient({
     accessToken: "synthetic-token",
-    fetchImpl: async () => response({ error: { message: "provider error" } }, false),
+    fetchImpl: async () => response({ error: { message: "provider error" } }, false, 502),
     logger: { error: (...args) => logs.push(args) }
   });
 
   await client.sendMessage("synthetic-recipient", "Тест");
-  assert.deepEqual(logs, [["Messenger send failed:", { status: undefined }]]);
+  assert.deepEqual(logs, [["Messenger send failed:", { status: 502 }]]);
 });
 
 test("sendFileAttachment uploads then sends the returned attachment id", async () => {
