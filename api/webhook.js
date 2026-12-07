@@ -5,6 +5,7 @@ import { verifyAndParseMetaWebhookRequest } from "../lib/meta-webhook-request.js
 import { verifyMetaWebhookHandshake } from "../lib/meta-webhook-handshake.js";
 import { classifyMetaWebhookPayload } from "../lib/meta-webhook-payload-gate.js";
 import { selectProcessableMetaWebhookEvents } from "../lib/meta-webhook-event-selection.js";
+import { createMetaMessengerClient } from "../lib/meta-messenger-client.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
@@ -45,101 +46,25 @@ function createOrderNumber() {
     day: "2-digit"
   }).format(now).replace(/-/g, "");
 
-  const randomPart = Math.floor(1000 + Math.random() * 9000);
-
-  return "MP-" + date + "-" + randomPart;
+  const randomPart = Math.floorlet metaMessengerClient;
+function getMetaMessengerClient() {
+  if (!metaMessengerClient) {
+    metaMessengerClient = createMetaMessengerClient({
+      fetchImpl: fetch,
+      accessToken: process.env.PAGE_ACCESS_TOKEN,
+      logger: console
+    });
+  }
+  return metaMessengerClient;
 }
 
 async function sendMessage(senderId, text) {
-  const response = await fetch(
-    `https://graph.facebook.com/v26.0/me/messages?access_token=${process.env.PAGE_ACCESS_TOKEN}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        recipient: {
-          id: senderId
-        },
-        message: {
-          text: text
-        }
-      })
-    }
-  );
-
-  const result = await response.json();
-  // Do not log recipient IDs or provider payloads.
-
-  if (!response.ok) {
-    console.error("Messenger send failed:", { status: response.status });
-  }
-
-  return result;
+  return getMetaMessengerClient().sendMessage(senderId, text);
 }
 
 async function sendFileAttachment(senderId, fileBuffer, fileName) {
-  // Эхлээд PDF-ийн бодит файлыг Messenger Attachment Upload API-д байршуулна.
-  const form = new FormData();
-  form.append(
-    "message",
-    JSON.stringify({
-      attachment: {
-        type: "file",
-        payload: { is_reusable: true }
-      }
-    })
-  );
-  form.append(
-    "filedata",
-    new Blob([fileBuffer], { type: "application/pdf" }),
-    fileName
-  );
-
-  const uploadResponse = await fetch(
-    "https://graph.facebook.com/v26.0/me/message_attachments?access_token=" + process.env.PAGE_ACCESS_TOKEN,
-    {
-      method: "POST",
-      body: form
-    }
-  );
-
-  const uploadResult = await uploadResponse.json();
-  console.info("Messenger PDF upload completed:", { ok: uploadResponse.ok, hasAttachmentId: Boolean(uploadResult?.attachment_id) });
-
-  if (!uploadResponse.ok || uploadResult.error || !uploadResult.attachment_id) {
-    throw new Error(uploadResult.error?.message || "PDF Messenger-т байршуулагдсангүй");
-  }
-
-  const sendResponse = await fetch(
-    "https://graph.facebook.com/v26.0/me/messages?access_token=" + process.env.PAGE_ACCESS_TOKEN,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        recipient: { id: senderId },
-        message: {
-          attachment: {
-            type: "file",
-            payload: { attachment_id: uploadResult.attachment_id }
-          }
-        }
-      })
-    }
-  );
-
-  const sendResult = await sendResponse.json();
-  console.info("Messenger PDF send completed:", { ok: sendResponse.ok });
-
-  if (!sendResponse.ok || sendResult.error) {
-    throw new Error(sendResult.error?.message || "PDF Messenger-т илгээгдсэнгүй");
-  }
-
-  return sendResult;
+  return getMetaMessengerClient().sendFileAttachment(senderId, fileBuffer, fileName);
 }
-
-
 
 async function buildMessengerQuotePdf(session, items, orderId) {
   const fontUrl = "https://cdn.jsdelivr.net/gh/notofonts/noto-fonts@main/hinted/ttf/NotoSans/NotoSans-Regular.ttf";
