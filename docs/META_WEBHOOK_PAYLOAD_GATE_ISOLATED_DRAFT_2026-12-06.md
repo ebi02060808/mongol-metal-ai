@@ -119,3 +119,16 @@ All PDF tests used mock font responses and an in-memory fake jsPDF implementatio
 ### Verification scope
 
 The new unit tests exercise injected mock dependencies only. CI results will be added after the branch workflow completes. No production Supabase, Meta, Storage, payment, or Vercel deployment operations were performed.
+
+
+## Messenger confirmed-order mapping boundary — 2026-12-11
+
+- Added `lib/messenger-order-confirmation.js`, a pure mapper for the legacy `orders` insert record after the existing session, item, and admin lookups have succeeded.
+- `api/webhook.js` now delegates construction of the confirmed-order row to the mapper while retaining the existing duplicate-order lookup, insert timing, status text, Messenger sender ID, quote item snapshot, and subsequent PDF/session-completion behavior.
+- The mapper preserves negotiated labor-only orders as `price: null` and `unit_price: null`, and preserves the legacy default of `materials_included` for quote item pricing mode when omitted.
+- Tests cover fixed-price and labor-only rows, default pricing mode, and invalid/incomplete inputs. A route source test verifies the route delegates row construction.
+- This isolates row mapping only. It does not make the database writes transactional, add idempotency guarantees beyond the existing lookup, alter status transitions, or introduce tenant scoping.
+
+### Verification scope
+
+CI results will be added after the branch workflow completes. Tests use synthetic session/item records only. No live Supabase, Meta, Storage, payment, or Vercel deployment operations were performed.
