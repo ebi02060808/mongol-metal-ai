@@ -46,7 +46,8 @@ test("webhook route delegates Storage calls to the injectable adapter", () => {
   assert.doesNotMatch(source, /supabase\.storage\s*\.from/);
   assert.match(source, /messengerStorage\.download\("quote-pdfs",/);
   assert.match(source, /messengerStorage\.upload\("quote-pdfs",/);
-  assert.match(source, /messengerStorage\.upload\("messenger-photos",/);
+  assert.match(source, /storage: messengerStorage/);
+  assert.match(source, /saveMessengerPhotoFile\(orderId, attachment\)/);
 });
 
 
