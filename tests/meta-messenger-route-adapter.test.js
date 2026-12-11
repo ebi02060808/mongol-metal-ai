@@ -59,3 +59,11 @@ test("webhook delegates Messenger photo download and upload to the injectable ph
   assert.match(source, /return saveMessengerPhotoFile\(orderId, attachment\);/);
   assert.doesNotMatch(source, /async function saveMessengerPhoto\(senderId, orderId, attachment\)[\s\S]*?const imageUrl = attachment\.payload\?\.url/);
 });
+
+test("webhook delegates confirmed-order row mapping to the pure confirmation helper", () => {
+  assert.match(source, /import \{ buildMessengerOrderInsertRecord \} from "\.\.\/lib\/messenger-order-confirmation\.js";/);
+  assert.match(source, /\.insert\(buildMessengerOrderInsertRecord\(\{/);
+  assert.match(source, /adminUserId: admin\.user_id/);
+  assert.match(source, /senderId,/);
+  assert.doesNotMatch(source, /\.insert\(\{\s*customer_name: session\.customer_name/);
+});
