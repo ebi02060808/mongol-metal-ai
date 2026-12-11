@@ -10,6 +10,7 @@ import { createLazySupabaseClient } from "../lib/lazy-supabase-client.js";
 import { createMessengerQuotePdfBuilder } from "../lib/messenger-quote-pdf.js";
 import { createMessengerStorageAdapter } from "../lib/messenger-storage-adapter.js";
 import { createMessengerPhotoStorageService } from "../lib/messenger-photo-storage.js";
+import { buildMessengerOrderInsertRecord } from "../lib/messenger-order-confirmation.js";
 const supabase = createLazySupabaseClient({
   createClientImpl: createClient,
   url: process.env.SUPABASE_URL,
@@ -1547,31 +1548,17 @@ let savedOrder = null;
 if (!existingOrder) {
   const { data: insertedOrder, error: saveOrderError } = await supabase
     .from("orders")
-  .insert({
-  customer_name: session.customer_name,
-  phone: session.phone,
-  product: orderProduct,
-  size: orderSize,
-  price: items.some(item => item.pricing_mode === "labor_only") ? null : totalPrice,
-  area_per_unit: totalArea || 1,
-  quantity: 1,
-  unit_price: items.some(item => item.pricing_mode === "labor_only") || !totalArea ? null : Math.round(totalPrice / totalArea),
-  status: orderStatus,
-  user_id: admin.user_id,
-  order_source: "messenger",
-  messenger_sender_id: senderId,
-  messenger_order_number: session.order_number,
-  quote_items: items.map(item => ({
-    product_type: item.product_type,
-    width: item.width,
-    height: item.height,
-    quantity: item.quantity,
-    area: item.area,
-    unit_price: item.unit_price,
-    total_price: item.total_price,
-    pricing_mode: item.pricing_mode || "materials_included"
-  }))
-})
+  .insert(buildMessengerOrderInsertRecord({
+    session,
+    items,
+    adminUserId: admin.user_id,
+    senderId,
+    totalArea,
+    totalPrice,
+    orderProduct,
+    orderSize,
+    orderStatus
+  })))
   .select("id, quote_pdf_path")
   .single();
   
