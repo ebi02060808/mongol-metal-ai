@@ -9,6 +9,7 @@ import { createMetaMessengerClient } from "../lib/meta-messenger-client.js";
 import { createLazySupabaseClient } from "../lib/lazy-supabase-client.js";
 import { createMessengerQuotePdfBuilder } from "../lib/messenger-quote-pdf.js";
 import { createMessengerStorageAdapter } from "../lib/messenger-storage-adapter.js";
+import { createMessengerPhotoStorageService } from "../lib/messenger-photo-storage.js";
 const supabase = createLazySupabaseClient({
   createClientImpl: createClient,
   url: process.env.SUPABASE_URL,
@@ -255,116 +256,17 @@ async function sendQuotePdfQuestion(senderId, orderId) {
   return result;
 }
 
+const saveMessengerPhotoFile = createMessengerPhotoStorageService({
+  fetchImpl: fetch,
+  storage: messengerStorage,
+  BufferCtor: Buffer,
+  timeoutSignalFactory: milliseconds => AbortSignal.timeout(milliseconds),
+  now: () => Date.now(),
+  randomUUIDImpl: randomUUID
+});
+
 async function saveMessengerPhoto(senderId, orderId, attachment) {
-  const imageUrl = attachment.payload?.url;
-
-  if (!imageUrl) {
-    throw new Error("Зургийн URL олдсонгүй");
-  }
-
-  // URL болон домэйныг шалгах
-  let parsedUrl;
-
-  try {
-    parsedUrl = new URL(imageUrl);
-  } catch {
-    throw new Error("Зургийн URL буруу байна");
-  }
-
-  const host = parsedUrl.hostname.toLowerCase();
-
-  const allowedHost =
-    host === "lookaside.fbsbx.com" ||
-    host === "platform-lookaside.fbsbx.com" ||
-    host.endsWith(".fbcdn.net");
-
-  if (
-    parsedUrl.protocol !== "https:" ||
-    !allowedHost ||
-    parsedUrl.username ||
-    parsedUrl.password ||
-    (parsedUrl.port && parsedUrl.port !== "443")
-  ) {
-    throw new Error("Зургийн хаяг зөвшөөрөгдөөгүй");
-  }
-
-  // Redirect дагахгүй, хүсэлтийн хугацааг хязгаарлах
-  const response = await fetch(parsedUrl.href, {
-    redirect: "error",
-    signal: AbortSignal.timeout(15000)
-  });
-
-  if (!response.ok) {
-    throw new Error("Зургийг татаж чадсангүй");
-  }
-
-  // Файлын форматыг шалгах
-  const contentType = (response.headers.get("content-type") || "")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
-
-  const extensions = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp"
-  };
-
-  if (!extensions[contentType]) {
-    throw new Error("Зургийн формат зөвшөөрөгдөөгүй");
-  }
-
-  // 10 MB-аас хэтэрвэл татахгүй
-  const maxSize = 10 * 1024 * 1024;
-  const contentLength = Number(response.headers.get("content-length"));
-
-  if (contentLength > maxSize) {
-    throw new Error("Зургийн хэмжээ 10 MB-аас их байна");
-  }
-
-  if (!response.body) {
-    throw new Error("Зургийн өгөгдөл олдсонгүй");
-  }
-
-  // Татаж байх явцдаа хэмжээг шалгах
-  const reader = response.body.getReader();
-  const chunks = [];
-  let totalSize = 0;
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-
-      if (done) break;
-
-      totalSize += value.length;
-
-      if (totalSize > maxSize) {
-        await reader.cancel();
-        throw new Error("Зургийн хэмжээ 10 MB-аас их байна");
-      }
-
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const imageBuffer = Buffer.concat(chunks);
-
-  const fileName =
-    `${orderId}/${Date.now()}-${randomUUID()}.${extensions[contentType]}`;
-
-  const { error } = await messengerStorage.upload("messenger-photos", fileName, imageBuffer, {
-    contentType,
-    upsert: false
-  });
-
-  if (error) {
-    throw error;
-  }
-
-  return fileName;
+  return saveMessengerPhotoFile(orderId, attachment);
 }
 
 
