@@ -1558,7 +1558,7 @@ if (!existingOrder) {
     orderProduct,
     orderSize,
     orderStatus
-  })))
+  }))
   .select("id, quote_pdf_path")
   .single();
   
