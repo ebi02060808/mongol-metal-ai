@@ -48,3 +48,18 @@ test("webhook route delegates Storage calls to the injectable adapter", () => {
   assert.match(source, /messengerStorage\.upload\("quote-pdfs",/);
   assert.match(source, /messengerStorage\.upload\("messenger-photos",/);
 });
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../api/webhook.js", import.meta.url), "utf8");
+
+test("webhook delegates Messenger photo download and upload to the injectable photo service", () => {
+  assert.match(source, /import \{ createMessengerPhotoStorageService \} from "\.\.\/lib\/messenger-photo-storage\.js";/);
+  assert.match(source, /const saveMessengerPhotoFile = createMessengerPhotoStorageService\(\{/);
+  assert.match(source, /fetchImpl: fetch/);
+  assert.match(source, /storage: messengerStorage/);
+  assert.match(source, /return saveMessengerPhotoFile\(orderId, attachment\);/);
+  assert.doesNotMatch(source, /async function saveMessengerPhoto\(senderId, orderId, attachment\)[\s\S]*?const imageUrl = attachment\.payload\?\.url/);
+});
