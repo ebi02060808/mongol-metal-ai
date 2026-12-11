@@ -49,11 +49,6 @@ test("webhook route delegates Storage calls to the injectable adapter", () => {
   assert.match(source, /messengerStorage\.upload\("messenger-photos",/);
 });
 
-import test from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const source = readFileSync(new URL("../api/webhook.js", import.meta.url), "utf8");
 
 test("webhook delegates Messenger photo download and upload to the injectable photo service", () => {
   assert.match(source, /import \{ createMessengerPhotoStorageService \} from "\.\.\/lib\/messenger-photo-storage\.js";/);
