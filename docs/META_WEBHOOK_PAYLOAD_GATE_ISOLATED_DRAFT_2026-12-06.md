@@ -106,3 +106,16 @@ All PDF tests used mock font responses and an in-memory fake jsPDF implementatio
 - Unit tests use an in-memory fake Storage client and synthetic bytes. Route source tests assert there are no remaining direct `supabase.storage.from(...)` chains.
 - This is an adapter seam only: it does not add tenant scoping, change RLS, validate legacy object ownership, alter bucket policies, or enable multi-company operation. Existing route-level order/session queries and global Page-token behavior remain unchanged.
 - No live Storage calls, production data/settings changes, Meta calls, payment activity, or deployment were performed.
+
+
+## Messenger photo download and Storage upload boundary — 2026-12-11
+
+- Extracted the existing Messenger image download/validation/upload flow into `lib/messenger-photo-storage.js`, with injected fetch, Storage adapter, Buffer constructor, timeout factory, clock, and UUID generator.
+- Preserved the existing HTTPS host allow-list, no-redirect policy, 15-second timeout, accepted JPEG/PNG/WebP types, 10 MB declared and streamed size checks, `messenger-photos` bucket, object path format, and `upsert: false`.
+- `api/webhook.js` now wires the same runtime dependencies and delegates photo persistence to the extracted service.
+- Added mock-only tests for valid image storage, URL rejection, HTTP/media/size failures, missing body, streaming size enforcement/cancellation, and Storage error propagation. No external fetch or live Storage call is made by these tests.
+- This extraction does not add tenant ownership checks or change legacy object paths, Page token use, order/session lookup, Storage policies, or multi-company behavior.
+
+### Verification scope
+
+The new unit tests exercise injected mock dependencies only. CI results will be added after the branch workflow completes. No production Supabase, Meta, Storage, payment, or Vercel deployment operations were performed.
