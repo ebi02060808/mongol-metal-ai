@@ -36,7 +36,7 @@ test("rejects missing, blank, untrimmed, or control-character identifiers", () =
     { companyId: "" },
     { companyId: " company-a" },
     { pageConnectionId: undefined },
-    { draftId: "draft\\n123" }
+    { draftId: "draft\n123" }
   ]) {
     assert.throws(() => buildMessengerOrderReservationKey({ ...base, ...patch }), TypeError);
   }
