@@ -194,3 +194,76 @@ test("overlapping stage requests can both pass the same stale read (route-level 
   // The fixture intentionally returns the same initial order snapshot for both reads.
   // This documents the handler's read-then-write gap; it is not a database concurrency proof.
 });
+
+test("non-POST requests are rejected before authentication or database access", async () => {
+  const fixture = createSupabaseFixture();
+  const handler = createUpdateWorkProgressHandler({
+    supabaseClient: fixture.client,
+    logger: { error() {} }
+  });
+  const res = createResponse();
+
+  await handler({ method: "GET", headers: {}, body: {} }, res);
+
+  assert.equal(res.statusCode, 405);
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("a repeated request for the current stage status is a no-op without history", async () => {
+  const fixture = createSupabaseFixture({
+    order: {
+      id: "42",
+      user_id: "owner-1",
+      assigned_to: "employee-1",
+      status: "Баталгаажсан",
+      production_status: "Дууссан",
+      installation_status: "Хүлээгдэж байна",
+      site_installation_status: "Хүлээгдэж байна"
+    }
+  });
+  const handler = createUpdateWorkProgressHandler({
+    supabaseClient: fixture.client,
+    logger: { error() {} }
+  });
+  const res = createResponse();
+
+  await handler({
+    method: "POST",
+    headers: { authorization: "Bearer test-token" },
+    body: { orderId: "42", workType: "production", status: "Дууссан" }
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.equal(fixture.calls.some(call => call.table === "orders" && call.operation === "update"), false);
+  assert.equal(fixture.calls.some(call => call.table === "order_history"), false);
+});
+
+test("completed orders reject further work-stage changes", async () => {
+  const fixture = createSupabaseFixture({
+    order: {
+      id: "42",
+      user_id: "owner-1",
+      assigned_to: "employee-1",
+      status: "Дууссан",
+      production_status: "Дууссан",
+      installation_status: "Дууссан",
+      site_installation_status: "Дууссан"
+    }
+  });
+  const handler = createUpdateWorkProgressHandler({
+    supabaseClient: fixture.client,
+    logger: { error() {} }
+  });
+  const res = createResponse();
+
+  await handler({
+    method: "POST",
+    headers: { authorization: "Bearer test-token" },
+    body: { orderId: "42", workType: "production", status: "Явагдаж байна" }
+  }, res);
+
+  assert.equal(res.statusCode, 409);
+  assert.equal(fixture.calls.some(call => call.table === "orders" && call.operation === "update"), false);
+  assert.equal(fixture.calls.some(call => call.table === "order_history"), false);
+});
