@@ -54,7 +54,7 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
     const uniqueIds = [...new Set(normalizedOrderIds)];
     const { data: orders, error: ordersError } = await supabase
       .from("orders")
-      .select("id, messenger_order_number, assigned_to")
+      .select("id, messenger_order_number, messenger_sender_id, assigned_to")
       .eq("user_id", ownerUserId)
       .in("id", uniqueIds);
 
@@ -76,14 +76,19 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
 
     const { data: sessions, error: sessionsError } = await supabase
       .from("messenger_sessions")
-      .select("order_id, order_number")
+      .select("sender_id, order_id, order_number")
       .in("order_number", orderNumbers);
     if (sessionsError) throw sessionsError;
 
     const requestedSessionIds = (sessions || [])
       .filter(session =>
         session.order_id &&
-        orderNumbers.includes(String(session.order_number || "").trim())
+        visibleOrders.some(order =>
+          typeof order.messenger_sender_id === "string" &&
+          order.messenger_sender_id.trim() &&
+          String(order.messenger_order_number || "").trim() === String(session.order_number || "").trim() &&
+          session.sender_id === order.messenger_sender_id
+        )
       )
       .map(session => String(session.order_id));
 
@@ -94,7 +99,7 @@ export function createGetOrderPhotoStatusesHandler({ createClient, supabaseUrl, 
 
     const { data: photos, error: photosError } = await supabase
       .from("messenger_order_photos")
-      .select("order_id")
+      .select("order_id, sender_id")
       .in("order_id", sessionIds);
     if (photosError) throw photosError;
 
