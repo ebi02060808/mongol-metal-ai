@@ -7,10 +7,10 @@ import {
   resolveLegacyPhotoOrderAccess
 } from "../lib/legacy-photo-api-policy.js";
 
-const order = { id: 101, messenger_order_number: "MP-101" };
+const order = { id: 101, messenger_order_number: "MP-101", messenger_sender_id: "sender-a" };
 const sessions = [
-  { order_id: "session-a", order_number: "MP-101" },
-  { order_id: "session-b", order_number: "MP-102" }
+  { sender_id: "sender-a", order_id: "session-a", order_number: "MP-101" },
+  { sender_id: "sender-a", order_id: "session-b", order_number: "MP-102" }
 ];
 
 test("single-order photo signing occurs only after an unambiguous authorized mapping", async () => {
@@ -19,8 +19,8 @@ test("single-order photo signing occurs only after an unambiguous authorized map
     order,
     sessions: [sessions[0]],
     photoRows: [
-      { id: 1, order_id: "session-a", file_path: "db/session-a/photo.jpg", created_at: "2026-12-01" },
-      { id: 2, order_id: "unknown-session", file_path: "db/unknown/photo.jpg", created_at: "2026-12-01" }
+      { id: 1, sender_id: "sender-a", order_id: "session-a", file_path: "db/session-a/photo.jpg", created_at: "2026-12-01" },
+      { id: 2, sender_id: "sender-a", order_id: "unknown-session", file_path: "db/unknown/photo.jpg", created_at: "2026-12-01" }
     ],
     createSignedUrl: async path => {
       signedPaths.push(path);
@@ -39,10 +39,10 @@ test("ambiguous session mapping returns before any signed URL is created", async
     order,
     sessions: [
       sessions[0],
-      { order_id: "session-a2", order_number: "MP-101" }
+      { sender_id: "sender-a", order_id: "session-a2", order_number: "MP-101" }
     ],
     photoRows: [
-      { id: 1, order_id: "session-a", file_path: "private/photo.jpg" }
+      { id: 1, sender_id: "sender-a", order_id: "session-a", file_path: "private/photo.jpg" }
     ],
     createSignedUrl: async () => {
       signedCount += 1;
@@ -57,9 +57,9 @@ test("ambiguous session mapping returns before any signed URL is created", async
 
 test("batch status fails closed for duplicate visible order numbers", () => {
   const result = resolveAuthorizedLegacyPhotoStatuses({
-    visibleOrders: [order, { id: 102, messenger_order_number: "MP-101" }],
+    visibleOrders: [order, { id: 102, messenger_order_number: "MP-101", messenger_sender_id: "sender-a" }],
     sessions: [sessions[0]],
-    photos: [{ order_id: "session-a" }]
+    photos: [{ sender_id: "sender-a", order_id: "session-a" }]
   });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "duplicate_visible_order_number");
@@ -69,7 +69,7 @@ test("batch status maps only visible orders and ignores unknown photo sessions",
   const result = resolveAuthorizedLegacyPhotoStatuses({
     visibleOrders: [order],
     sessions: [sessions[0]],
-    photos: [{ order_id: "session-a" }, { order_id: "not-visible" }]
+    photos: [{ sender_id: "sender-a", order_id: "session-a" }, { sender_id: "sender-a", order_id: "not-visible" }]
   });
   assert.deepEqual(result, { ok: true, photoOrderIds: [101] });
 });
@@ -81,10 +81,10 @@ test("does not ask Storage to sign rows with missing IDs or empty paths", async 
     order,
     sessions: [sessions[0]],
     photoRows: [
-      { id: 3, order_id: "session-a", file_path: "" },
-      { id: 4, order_id: "session-a", file_path: "   " },
-      { order_id: "session-a", file_path: "private/no-id.jpg" },
-      { id: 5, order_id: "session-a", file_path: "private/valid.jpg" }
+      { id: 3, sender_id: "sender-a", order_id: "session-a", file_path: "" },
+      { id: 4, sender_id: "sender-a", order_id: "session-a", file_path: "   " },
+      { sender_id: "sender-a", order_id: "session-a", file_path: "private/no-id.jpg" },
+      { id: 5, sender_id: "sender-a", order_id: "session-a", file_path: "private/valid.jpg" }
     ],
     createSignedUrl: async path => {
       signedPaths.push(path);
@@ -102,7 +102,7 @@ test("Storage signing failures do not expose object paths or failed URLs", async
     order,
     sessions: [sessions[0]],
     photoRows: [
-      { id: 6, order_id: "session-a", file_path: "private/fails.jpg" }
+      { id: 6, sender_id: "sender-a", order_id: "session-a", file_path: "private/fails.jpg" }
     ],
     createSignedUrl: async () => ({
       data: null,
@@ -117,7 +117,7 @@ test("requires a signing callback and fails closed without invoking Storage", as
   const result = await signAuthorizedLegacyOrderPhotos({
     order,
     sessions: [sessions[0]],
-    photoRows: [{ id: 7, order_id: "session-a", file_path: "private/photo.jpg" }]
+    photoRows: [{ id: 7, sender_id: "sender-a", order_id: "session-a", file_path: "private/photo.jpg" }]
   });
 
   assert.equal(result.ok, false);
