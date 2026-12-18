@@ -2,7 +2,7 @@
 
 **Repository:** ebi02060808/mongol-metal-ai  
 **Inspected branch:** company-foundation-isolated-rehearsal  
-**Scope:** GitHub repository tree metadata only; no Supabase connection.
+**Scope:** GitHub repository tree and history metadata; no Supabase connection.
 
 ## Result
 
@@ -17,6 +17,17 @@ A recursive Git tree scan was performed for the isolated rehearsal branch and th
 | multi-company-foundation | 71 | One legacy dry-run SQL and a migration planning document; no migration directory |
 
 The isolated branch contains SQL files under `docs/` and `tests/sql/`, including grant-hardening, QPay, Messenger and company/RLS drafts or rehearsals. These are not evidence of the exact SQL applied to the hosted project and must not be treated as an authoritative migration chain.
+
+## Git history and workflow archive checks
+
+- Inspected the repository commit history across the active development lineage back to the initial commit dated 2026-09-21. The initial commit tree contains only `readme.md`; no database or migration source is present there.
+- GitHub commit-history queries for `supabase/migrations`, `migrations`, and `supabase` returned no commits.
+- Reviewed the two workflow files listed under `.github/workflows/` on the isolated branch. They run Node contract tests and synthetic PostgreSQL rehearsals. They do not upload schema/migration artifacts, run Supabase migrations, or perform schema exports.
+- GitHub Actions artifact listing returned **0 artifacts** for the repository at the time of this check.
+- GitHub Releases listing returned an empty list; no release asset archive was available through that endpoint.
+- Git tag enumeration was not available through the connected GitHub read endpoint, so tags are **not** claimed to have been exhaustively checked.
+
+These results do not rule out workstation backups, external CI systems, deleted artifacts, or archives outside this repository.
 
 ## Existing schema evidence and unresolved gaps
 
@@ -35,7 +46,7 @@ Still required before a faithful disposable restore:
 
 1. Original developer workstation or backup containing the migration directory.
 2. Previous source-control repository or archived branch not present in the currently listed branches.
-3. CI build artifacts or release archives that may contain the migration SQL.
+3. External CI build artifacts or release archives not available through the inspected repository endpoints.
 4. An independently approved schema-only export from a disposable restore or other authorized recovery source.
 
 Do not infer migration bodies from version/name metadata. Do not connect to production as part of this repository-only workflow. If no complete source is recovered, keep the disposable restore and executable write-policy rehearsal marked NO-GO.
@@ -45,12 +56,3 @@ Do not infer migration bodies from version/name metadata. Do not connect to prod
 - No Supabase project was connected to or queried.
 - No SQL was executed.
 - No production schema, policy, grant, function, trigger, data, Auth, Storage, Meta, QPay, Vercel or deployment setting was changed.
-
-
-## Additional archive checks
-
-- GitHub Actions artifact listing returned **0 artifacts** for the repository at the time of this check.
-- GitHub Releases listing returned an empty list; no release asset archive was available through that endpoint.
-- Git tag enumeration was not available through the connected GitHub read endpoint, so tags are **not** claimed to have been exhaustively checked.
-
-These results do not rule out workstation backups, external CI systems, deleted artifacts, or archives outside this repository.
