@@ -227,3 +227,48 @@ test("employee read-all permission is honored only when exactly true", () => {
     order: { id: 14, assigned_to: "employee-2" }
   }), { ok: false, reason: "legacy_photo_order_not_assigned" });
 });
+
+
+test("foreign sender session with a colliding order number cannot authorize photo signing", async () => {
+  let signedCount = 0;
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order,
+    sessions: [{ sender_id: "sender-b", order_id: "foreign-session", order_number: "MP-101" }],
+    photoRows: [{ id: 99, sender_id: "sender-b", order_id: "foreign-session", file_path: "foreign/photo.jpg" }],
+    createSignedUrl: async () => {
+      signedCount += 1;
+      return { data: { signedUrl: "signed" }, error: null };
+    }
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.photos, []);
+  assert.equal(signedCount, 0);
+});
+
+test("batch photo status ignores colliding order number rows owned by another sender", () => {
+  const result = resolveAuthorizedLegacyPhotoStatuses({
+    visibleOrders: [order],
+    sessions: [{ sender_id: "sender-b", order_id: "foreign-session", order_number: "MP-101" }],
+    photos: [{ sender_id: "sender-b", order_id: "foreign-session" }]
+  });
+  assert.deepEqual(result, { ok: true, photoOrderIds: [] });
+});
+
+test("single photo signing fails closed when the order has no sender identity", async () => {
+  let signedCount = 0;
+  const result = await signAuthorizedLegacyOrderPhotos({
+    order: { id: 101, messenger_order_number: "MP-101" },
+    sessions,
+    photoRows: [{ id: 1, sender_id: "sender-a", order_id: "session-a", file_path: "private/photo.jpg" }],
+    createSignedUrl: async () => {
+      signedCount += 1;
+      return { data: { signedUrl: "signed" }, error: null };
+    }
+  });
+  assert.deepEqual(result, {
+    ok: false,
+    reason: "legacy_photo_sender_identity_missing",
+    photos: []
+  });
+  assert.equal(signedCount, 0);
+});
