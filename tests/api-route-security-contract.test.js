@@ -87,6 +87,9 @@ test("work progress route checks authentication, owner scope, assignment, and ex
   assert.match(workProgressRoute, /order\.assigned_to !== user\.id/);
   assert.match(workProgressRoute, /member\[config\.permission\] !== true/);
   assert.match(workProgressRoute, /orderStatus !== "Баталгаажсан"/);
+  assert.match(workProgressRoute, /workType === "assembly" && status !== "Дууссан"/);
+  assert.match(workProgressRoute, /order\.site_installation_status \|\| pending/);
+  assert.match(workProgressRoute, /Дараагийн суурилуулалтын шат эхэлсэн тул угсралтын төлөвийг буцаах боломжгүй/);
 });
 
 test("quote PDF route authenticates, checks order-creation capability, and scopes orders to owner", () => {
