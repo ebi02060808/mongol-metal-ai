@@ -110,8 +110,8 @@ test("single photo handler signs only after owner, assignment, session and photo
 test("single photo handler fails closed on ambiguous sessions without signing", async () => {
   const mock = createSupabaseMock({
     sessions: [
-      { order_id: "sess-11", order_number: "MP-11" },
-      { order_id: "sess-11b", order_number: "MP-11" }
+      { sender_id: "sender-1", order_id: "sess-11", order_number: "MP-11" },
+      { sender_id: "sender-1", order_id: "sess-11b", order_number: "MP-11" }
     ]
   });
   const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
@@ -230,8 +230,8 @@ test("batch photo handler permits employee read-all only when the database flag 
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: true },
     orders: [{ id: 11, messenger_order_number: "MP-11", assigned_to: "other-worker" }],
-    sessions: [{ order_id: "sess-11", order_number: "MP-11" }],
-    photos: [{ order_id: "sess-11" }]
+    sessions: [{ sender_id: "sender-1", order_id: "sess-11", order_number: "MP-11" }],
+    photos: [{ sender_id: "sender-1", order_id: "sess-11" }]
   });
   const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
   const res = responseRecorder();
