@@ -82,7 +82,7 @@ test("staff management requires admin for mutations and scopes target staff to t
 });
 
 test("work progress route checks authentication, owner scope, assignment, and explicit capability", () => {
-  assert.match(workProgressRoute, /supabase\.auth\.getUser\(token\)/);
+  assert.match(workProgressRoute, /supabaseClient\.auth\.getUser\(token\)/);
   assert.match(workProgressRoute, /\.eq\("id", normalizedOrderId\)\.eq\("user_id", ownerUserId\)/);
   assert.match(workProgressRoute, /order\.assigned_to !== user\.id/);
   assert.match(workProgressRoute, /member\[config\.permission\] !== true/);
