@@ -123,6 +123,7 @@ alter table tenant_foundation_rehearsal.staff_assignments
   add constraint staff_order_company_fk foreign key(order_id,company_id)
   references tenant_foundation_rehearsal.orders(id,company_id);
 alter table tenant_foundation_rehearsal.company_integrations add constraint integration_id_company_uk unique(id,company_id);
+alter table tenant_foundation_rehearsal.messenger_sessions add constraint session_id_company_uk unique(id,company_id);
 alter table tenant_foundation_rehearsal.messenger_sessions
   add constraint session_integration_company_fk foreign key(integration_id,company_id)
   references tenant_foundation_rehearsal.company_integrations(id,company_id);
