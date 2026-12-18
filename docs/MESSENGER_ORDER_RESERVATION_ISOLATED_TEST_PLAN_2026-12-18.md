@@ -152,3 +152,22 @@ The isolated harness completed successfully in GitHub Actions run #297 for commi
 - `postgres-privilege-rehearsal`: success — synthetic company tenant RLS, Page-scoped event receipts, Messenger photo/PDF tenant ownership, Storage-object RLS model, transactional outbox, atomic order reservation including two independent PostgreSQL sessions, and synthetic QPay rehearsal steps.
 
 This run verifies the repository's isolated CI fixtures only. It does **not** verify the hosted Supabase project's live RLS policies, actual Supabase Storage signed-object authorization, live Meta delivery, production database schema, or production deployment. The SQL files create synthetic rehearsal schemas in the disposable GitHub Actions PostgreSQL service. The acceptance gates in this document remain in force for any future real Supabase implementation.
+
+
+## 12. Legacy photo association hardening — 2026-12-18
+
+A route audit found that the legacy photo endpoints associated orders and Messenger sessions using the human-readable `order_number` alone. A colliding number could associate a visible order with a session/photo row belonging to a different sender.
+
+The isolated branch now requires the existing sender identity to match at each legacy association boundary:
+
+- `orders.messenger_sender_id` is selected with the authorized order;
+- `messenger_sessions.sender_id` must match that order sender as well as its order number;
+- `messenger_order_photos.sender_id` must match the same sender before a photo is signed or shown in status results;
+- direct photo signing fails closed when the order has no sender identity;
+- regression tests cover foreign-sender collisions for both photo URLs and batch photo indicators.
+
+Verification: GitHub Actions run #308 passed for commit `3f6b70d0b0dfd59b2c8a148b1d54f4371ba0d685` — 492 Node tests passed, 0 failed; all synthetic PostgreSQL privilege, tenant/RLS, Messenger reservation, and isolated payment rehearsals passed.
+
+Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/50320919816
+
+**Important limitation:** legacy `sender_id` is not a company/Page-connection key. This change closes order-number-only cross-sender association in the current legacy route, but does not make the legacy Messenger model safe for multiple Pages or prove hosted Supabase RLS/Storage behavior. The future multi-company path must still use verified immutable company/Page identities and database-enforced tenant relationships. No production schema, data, Storage, Meta, QPay, or deployment changes were made.
