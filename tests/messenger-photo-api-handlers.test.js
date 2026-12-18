@@ -358,3 +358,30 @@ test("batch photo handler fails closed when the photo lookup errors without expo
   });
   assert.equal(JSON.stringify(res.body).includes("private photo detail"), false);
 });
+
+
+test("single photo handler scopes Messenger session and photo lookups to the order sender", async () => {
+  const mock = createSupabaseMock();
+  const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("GET", { query: { orderId: "11" } }), res);
+  assert.equal(res.statusCode, 200);
+
+  const sessionQuery = mock.calls.find(call => call.kind === "from" && call.table === "messenger_sessions").query;
+  assert.ok(sessionQuery.filters.some(([op, key, value]) => op === "eq" && key === "sender_id" && value === "sender-1"));
+  const photoQuery = mock.calls.find(call => call.kind === "from" && call.table === "messenger_order_photos").query;
+  assert.ok(photoQuery.filters.some(([op, key, value]) => op === "eq" && key === "sender_id" && value === "sender-1"));
+});
+
+test("batch photo handler excludes a colliding order number owned by another sender", async () => {
+  const mock = createSupabaseMock({
+    orders: [{ id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "user-1" }],
+    sessions: [{ sender_id: "sender-2", order_id: "foreign-session", order_number: "MP-11" }],
+    photos: [{ sender_id: "sender-2", order_id: "foreign-session" }]
+  });
+  const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
+  const res = responseRecorder();
+  await handler(request("POST", { body: { orderIds: [11] } }), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.photoOrderIds, []);
+});
