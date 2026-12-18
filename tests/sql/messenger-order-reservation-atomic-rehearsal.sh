@@ -16,6 +16,7 @@ DRAFT_ONE='dddddddd-dddd-4ddd-8ddd-dddddddddd01'
 DRAFT_RACE='dddddddd-dddd-4ddd-8ddd-dddddddddd02'
 SNAPSHOT_ONE='{"version":1,"item":"window","amount":420000}'
 SNAPSHOT_RACE='{"version":1,"item":"door","amount":840000}'
+CHANGED_SNAPSHOT='{"version":2,"item":"door","amount":999999}'
 
 first="$(psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reservation_test.reserve_order('$COMPANY','$PAGE','$DRAFT_ONE','$SNAPSHOT_ONE'::jsonb);")"
 retry="$(psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reservation_test.reserve_order('$COMPANY','$PAGE','$DRAFT_ONE','$SNAPSHOT_ONE'::jsonb);")"
