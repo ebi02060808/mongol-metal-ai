@@ -145,6 +145,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/payment-atomicity-rehearsal.sql
+      - name: Run synthetic order completion atomicity rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/order-completion-atomicity-rehearsal.sql
       - name: Run synthetic QPay storage rehearsal
         env:
           PGPASSWORD: postgres
