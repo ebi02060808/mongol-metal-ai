@@ -6,6 +6,7 @@ on:
       - multi-company-foundation
       - meta-webhook-signature-draft
       - messenger-webhook-event-contracts
+      - company-foundation-isolated-rehearsal
     paths:
       - "lib/company-access.js"
       - "lib/server-company-access.js"
@@ -114,6 +115,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/company-rls-rehearsal.sql
+      - name: Run company foundation graph isolation rehearsal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/company-foundation-graph-rehearsal.sql
       - name: Run Page-scoped event receipt rehearsal
         env:
           PGPASSWORD: postgres
