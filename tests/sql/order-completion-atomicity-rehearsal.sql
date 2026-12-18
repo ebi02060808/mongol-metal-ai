@@ -202,7 +202,7 @@ begin
   -- An existing orphan/duplicate remaining-income row fails closed.
   begin
     perform pg_temp.complete_order_rehearsal(
-      102, v_owner, v_actor, 100000.00, 100000.00,
+      102, v_owner, v_actor, 0.00, 100000.00,
       date '2026-12-18', 'Банк', false, false
     );
     raise exception 'expected outstanding mismatch or conflict was not raised';
