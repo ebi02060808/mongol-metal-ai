@@ -15,10 +15,10 @@ function responseRecorder() {
 function createSupabaseMock({
   user = { id: "user-1" },
   member = { user_id: "user-1", role: "admin", owner_user_id: "owner-1" },
-  order = { id: 11, messenger_order_number: "MP-11", assigned_to: "worker-1" },
+  order = { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "worker-1" },
   orders,
-  sessions = [{ order_id: "sess-11", order_number: "MP-11" }],
-  photos = [{ id: 21, order_id: "sess-11", file_path: "private/photo.jpg", created_at: "2026-12-04" }],
+  sessions = [{ sender_id: "sender-1", order_id: "sess-11", order_number: "MP-11" }],
+  photos = [{ id: 21, sender_id: "sender-1", order_id: "sess-11", file_path: "private/photo.jpg", created_at: "2026-12-04" }],
   authError = null,
   memberError = null,
   orderError = null,
@@ -78,7 +78,7 @@ test("single photo handler rejects unauthenticated requests before database acce
 test("single photo handler scopes order by owner and blocks unassigned employee before Messenger lookup", async () => {
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: false },
-    order: { id: 11, messenger_order_number: "MP-11", assigned_to: "another-worker" }
+    order: { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "another-worker" }
   });
   const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
   const res = responseRecorder();
@@ -94,7 +94,7 @@ test("single photo handler scopes order by owner and blocks unassigned employee 
 test("single photo handler signs only after owner, assignment, session and photo queries succeed", async () => {
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: false },
-    order: { id: 11, messenger_order_number: "MP-11", assigned_to: "user-1" }
+    order: { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "user-1" }
   });
   const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
   const res = responseRecorder();
@@ -134,11 +134,11 @@ test("batch photo handler scopes orders to owner and excludes unassigned employe
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: false },
     orders: [
-      { id: 11, messenger_order_number: "MP-11", assigned_to: "other" },
-      { id: 12, messenger_order_number: "MP-12", assigned_to: "user-1" }
+      { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "other" },
+      { id: 12, messenger_order_number: "MP-12", messenger_sender_id: "sender-1", assigned_to: "user-1" }
     ],
-    sessions: [{ order_id: "sess-12", order_number: "MP-12" }],
-    photos: [{ order_id: "sess-12" }]
+    sessions: [{ sender_id: "sender-1", order_id: "sess-12", order_number: "MP-12" }],
+    photos: [{ sender_id: "sender-1", order_id: "sess-12" }]
   });
   const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
   const res = responseRecorder();
@@ -155,8 +155,8 @@ test("batch photo handler scopes orders to owner and excludes unassigned employe
 test("batch photo handler fails closed for duplicate visible order numbers", async () => {
   const mock = createSupabaseMock({
     orders: [
-      { id: 11, messenger_order_number: "MP-11", assigned_to: "user-1" },
-      { id: 12, messenger_order_number: "MP-11", assigned_to: "user-1" }
+      { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "user-1" },
+      { id: 12, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "user-1" }
     ]
   });
   const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
@@ -197,7 +197,7 @@ test("single photo handler returns 401 when Supabase Auth rejects the token", as
 test("single photo handler allows an admin to read an owner-scoped order regardless of assignment", async () => {
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "admin", owner_user_id: "owner-1" },
-    order: { id: 11, messenger_order_number: "MP-11", assigned_to: "different-worker" }
+    order: { id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "different-worker" }
   });
   const handler = createGetOrderPhotosHandler({ createClient: mock.createClient });
   const res = responseRecorder();
