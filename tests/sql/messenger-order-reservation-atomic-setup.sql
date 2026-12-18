@@ -97,7 +97,8 @@ CREATE OR REPLACE FUNCTION reservation_test.reserve_order(
   p_company_id uuid,
   p_page_connection_id uuid,
   p_draft_id uuid,
-  p_snapshot jsonb
+  p_snapshot jsonb,
+  p_inject_failure boolean DEFAULT false
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -169,6 +170,10 @@ BEGIN
     (v_reservation_id,v_reservation_id::text || ':admin','admin_notification'),
     (v_reservation_id,v_reservation_id::text || ':customer','customer_confirmation');
 
+  IF p_inject_failure THEN
+    RAISE EXCEPTION 'injected_failure_after_outbox' USING ERRCODE = 'P0001';
+  END IF;
+
   UPDATE reservation_test.drafts SET state = 'confirmed'
   WHERE id = p_draft_id AND company_id = p_company_id
     AND page_connection_id = p_page_connection_id;
@@ -177,8 +182,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION reservation_test.reserve_order(uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION reservation_test.reserve_order(uuid,uuid,uuid,jsonb) TO reservation_test_server;
+REVOKE ALL ON FUNCTION reservation_test.reserve_order(uuid,uuid,uuid,jsonb,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION reservation_test.reserve_order(uuid,uuid,uuid,jsonb,boolean) TO reservation_test_server;
 
 INSERT INTO reservation_test.companies(id) VALUES
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
