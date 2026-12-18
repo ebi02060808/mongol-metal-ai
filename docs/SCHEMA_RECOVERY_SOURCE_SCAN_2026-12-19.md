@@ -25,7 +25,7 @@ The isolated branch contains SQL files under `docs/` and `tests/sql/`, including
 - Reviewed the two workflow files listed under `.github/workflows/` on the isolated branch. They run Node contract tests and synthetic PostgreSQL rehearsals. They do not upload schema/migration artifacts, run Supabase migrations, or perform schema exports.
 - GitHub Actions artifact listing returned **0 artifacts** for the repository at the time of this check.
 - GitHub Releases listing returned an empty list; no release asset archive was available through that endpoint.
-- Git tag enumeration was not available through the connected GitHub read endpoint, so tags are **not** claimed to have been exhaustively checked.
+- A direct Git refs lookup for tags returned **0 tag refs**. The repository branch listing returned exactly the five branches shown in the table above. This confirms there are no currently visible Git tags through that endpoint; it does not rule out deleted refs or external archives.
 
 These results do not rule out workstation backups, external CI systems, deleted artifacts, or archives outside this repository.
 
