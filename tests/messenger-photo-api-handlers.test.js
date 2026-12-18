@@ -257,9 +257,9 @@ test("single photo handler rejects zero order ID", async () => {
 test("batch photo handler preserves bigint IDs without JavaScript Number rounding", async () => {
   const largeId = "9007199254740993";
   const mock = createSupabaseMock({
-    orders: [{ id: largeId, messenger_order_number: "MP-LARGE", assigned_to: "user-1" }],
-    sessions: [{ order_id: "sess-large", order_number: "MP-LARGE" }],
-    photos: [{ order_id: "sess-large" }]
+    orders: [{ id: largeId, messenger_order_number: "MP-LARGE", messenger_sender_id: "sender-1", assigned_to: "user-1" }],
+    sessions: [{ sender_id: "sender-1", order_id: "sess-large", order_number: "MP-LARGE" }],
+    photos: [{ sender_id: "sender-1", order_id: "sess-large" }]
   });
   const handler = createGetOrderPhotoStatusesHandler({ createClient: mock.createClient });
   const res = responseRecorder();
