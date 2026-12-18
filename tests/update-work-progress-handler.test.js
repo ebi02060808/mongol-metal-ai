@@ -165,3 +165,32 @@ test("assembly cannot start before production is complete", async () => {
   assert.equal(res.statusCode, 409);
   assert.equal(fixture.calls.some(call => call.table === "orders" && call.operation === "update"), false);
 });
+test("overlapping stage requests can both pass the same stale read (route-level race evidence)", async () => {
+  const fixture = createSupabaseFixture();
+  const handler = createUpdateWorkProgressHandler({
+    supabaseClient: fixture.client,
+    logger: { error() {} }
+  });
+  const makeRequest = status => ({
+    method: "POST",
+    headers: { authorization: "Bearer test-token" },
+    body: { orderId: "42", workType: "production", status }
+  });
+  const first = createResponse();
+  const second = createResponse();
+
+  await Promise.all([
+    handler(makeRequest("Дууссан"), first),
+    handler(makeRequest("Эхлээгүй"), second)
+  ]);
+
+  const reads = fixture.calls.filter(call => call.table === "orders" && call.operation === "select");
+  const updates = fixture.calls.filter(call => call.table === "orders" && call.operation === "update");
+  assert.equal(reads.length, 2);
+  assert.equal(updates.length, 2);
+  assert.equal(first.statusCode, 200);
+  assert.equal(second.statusCode, 200);
+  assert.deepEqual(updates.map(call => call.values.production_status).sort(), ["Дууссан", "Эхлээгүй"]);
+  // The fixture intentionally returns the same initial order snapshot for both reads.
+  // This documents the handler's read-then-write gap; it is not a database concurrency proof.
+});
