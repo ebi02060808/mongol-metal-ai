@@ -141,3 +141,14 @@ The isolated RPC design is eligible for a later code/migration review only when:
 - the actual candidate schema and function have been reviewed against current Supabase/Postgres documentation.
 
 A green unit-test suite or mocked RPC is not enough. Passing isolated tests does not authorize production migration, Meta cutover, QPay/payment changes, or deployment. Those actions require separate fresh explicit approval.
+
+
+## 11. Verified CI execution — 2026-12-18
+
+The isolated harness completed successfully in GitHub Actions run #297 for commit `089a1eed6429ec047e12a791ebc4c329615a4022`:
+
+- Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/50319917675
+- `node-tests`: success — locked dependency install/tree check, production dependency audit, API/library syntax checks, and all Node contract/security tests.
+- `postgres-privilege-rehearsal`: success — synthetic company tenant RLS, Page-scoped event receipts, Messenger photo/PDF tenant ownership, Storage-object RLS model, transactional outbox, atomic order reservation including two independent PostgreSQL sessions, and synthetic QPay rehearsal steps.
+
+This run verifies the repository's isolated CI fixtures only. It does **not** verify the hosted Supabase project's live RLS policies, actual Supabase Storage signed-object authorization, live Meta delivery, production database schema, or production deployment. The SQL files create synthetic rehearsal schemas in the disposable GitHub Actions PostgreSQL service. The acceptance gates in this document remain in force for any future real Supabase implementation.
