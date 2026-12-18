@@ -37,7 +37,7 @@ grep -q '"status": "created"' "$tmpdir/a.out" "$tmpdir/b.out"
 grep -q '"status": "existing"' "$tmpdir/a.out" "$tmpdir/b.out"
 
 # Changed commercial terms must conflict; no new order may be created.
-if psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reservation_test.reserve_order('$COMPANY','$PAGE','$DRAFT_RACE','{"version":2,"item":"door","amount":999999}'::jsonb);" >"$tmpdir/conflict.out" 2>&1; then
+if psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reservation_test.reserve_order('$COMPANY','$PAGE','$DRAFT_RACE','$CHANGED_SNAPSHOT'::jsonb);" >"$tmpdir/conflict.out" 2>&1; then
   echo "ERROR: changed snapshot was accepted" >&2
   exit 1
 fi
