@@ -55,12 +55,19 @@ if psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reser
 fi
 grep -q 'page_not_active' "$tmpdir/revoked.out"
 
+# A test-only failure after reservation/order/outbox writes must roll back the full transaction.
+if psql -v ON_ERROR_STOP=1 -Atqc "SET ROLE reservation_test_server; SELECT reservation_test.reserve_order('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','dddddddd-dddd-4ddd-8ddd-dddddddddd03','{\"version\":1,\"item\":\"sample\",\"amount\":1000}'::jsonb,true);" >"$tmpdir/fault.out" 2>&1; then
+  echo "ERROR: injected transaction failure did not abort" >&2
+  exit 1
+fi
+grep -q 'injected_failure_after_outbox' "$tmpdir/fault.out"
+
 # Browser roles cannot execute the RPC or read reservation/outbox tables.
 psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF has_function_privilege('anon','reservation_test.reserve_order(uuid,uuid,uuid,jsonb)','EXECUTE')
-     OR has_function_privilege('authenticated','reservation_test.reserve_order(uuid,uuid,uuid,jsonb)','EXECUTE') THEN
+  IF has_function_privilege('anon','reservation_test.reserve_order(uuid,uuid,uuid,jsonb,boolean)','EXECUTE')
+     OR has_function_privilege('authenticated','reservation_test.reserve_order(uuid,uuid,uuid,jsonb,boolean)','EXECUTE') THEN
     RAISE EXCEPTION 'browser role can execute reservation RPC';
   END IF;
   IF has_table_privilege('anon','reservation_test.reservations','SELECT')
