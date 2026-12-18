@@ -130,6 +130,13 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d privilege_rehearsal -v ON_ERROR_STOP=1 -f tests/sql/messenger-outbox-rehearsal.sql
+      - name: Run isolated atomic Messenger order reservation and two-session race rehearsal
+        env:
+          PGPASSWORD: postgres
+          PGUSER: postgres
+        run: |
+          createdb -h 127.0.0.1 -U postgres messenger_order_reservation_rehearsal
+          PGDATABASE=messenger_order_reservation_rehearsal bash tests/sql/messenger-order-reservation-atomic-rehearsal.sh
       - name: Run synthetic payment request idempotency rehearsal
         env:
           PGPASSWORD: postgres
