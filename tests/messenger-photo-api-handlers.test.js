@@ -229,7 +229,7 @@ test("batch photo handler rejects malformed or oversized order ID lists before d
 test("batch photo handler permits employee read-all only when the database flag is boolean true", async () => {
   const mock = createSupabaseMock({
     member: { user_id: "user-1", role: "employee", owner_user_id: "owner-1", can_view_all_orders: true },
-    orders: [{ id: 11, messenger_order_number: "MP-11", assigned_to: "other-worker" }],
+    orders: [{ id: 11, messenger_order_number: "MP-11", messenger_sender_id: "sender-1", assigned_to: "other-worker" }],
     sessions: [{ sender_id: "sender-1", order_id: "sess-11", order_number: "MP-11" }],
     photos: [{ sender_id: "sender-1", order_id: "sess-11" }]
   });
