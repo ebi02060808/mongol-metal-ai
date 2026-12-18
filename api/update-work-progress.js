@@ -86,6 +86,12 @@ export default async function handler(req, res) {
         (orderStatus !== "Баталгаажсан" || order.installation_status !== "Дууссан")) {
       return res.status(409).json({ error: "Захиалга Баталгаажсан бөгөөд угсралт бүрэн Дууссаны дараа суурилуулалтыг эхлүүлнэ." });
     }
+    if (workType === "assembly" && status !== "Дууссан" &&
+        (order.site_installation_status || pending) !== pending) {
+      return res.status(409).json({
+        error: "Дараагийн суурилуулалтын шат эхэлсэн тул угсралтын төлөвийг буцаах боломжгүй."
+      });
+    }
     if (workType === "production" && status !== "Дууссан" &&
         ((order.installation_status || pending) !== pending || (order.site_installation_status || pending) !== pending)) {
       return res.status(409).json({ error: "Дараагийн шат эхэлсэн тул үйлдвэрлэлийн төлөвийг буцаах боломжгүй." });
