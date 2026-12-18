@@ -95,11 +95,11 @@ test("photo route applies owner/order filters and signs only the uniquely mapped
     user: { id: "owner-1" },
     tables: {
       admin_users: { data: admin, error: null },
-      orders: { data: { id: "101", messenger_order_number: "MP-101", assigned_to: null }, error: null },
-      messenger_sessions: { data: [{ order_id: "session-101", order_number: "MP-101" }], error: null },
+      orders: { data: { id: "101", messenger_order_number: "MP-101", messenger_sender_id: "sender-101", assigned_to: null }, error: null },
+      messenger_sessions: { data: [{ sender_id: "sender-101", order_id: "session-101", order_number: "MP-101" }], error: null },
       messenger_order_photos: { data: [
-        { id: 1, order_id: "session-101", file_path: "private/photo.jpg", created_at: "2026-12-01" },
-        { id: 2, order_id: "other-session", file_path: "private/other.jpg", created_at: "2026-12-01" }
+        { id: 1, sender_id: "sender-101", order_id: "session-101", file_path: "private/photo.jpg", created_at: "2026-12-01" },
+        { id: 2, sender_id: "sender-101", order_id: "other-session", file_path: "private/other.jpg", created_at: "2026-12-01" }
       ], error: null }
     }
   });
@@ -123,14 +123,14 @@ test("photo status route filters owner orders and returns only assigned visible-
     tables: {
       admin_users: { data: { ...admin, user_id: "employee-1", role: "employee", owner_user_id: "owner-1" }, error: null },
       orders: { data: [
-        { id: "101", messenger_order_number: "MP-101", assigned_to: "employee-1" },
-        { id: "102", messenger_order_number: "MP-102", assigned_to: "employee-2" }
+        { id: "101", messenger_order_number: "MP-101", messenger_sender_id: "sender-101", assigned_to: "employee-1" },
+        { id: "102", messenger_order_number: "MP-102", messenger_sender_id: "sender-102", assigned_to: "employee-2" }
       ], error: null },
       messenger_sessions: { data: [
-        { order_id: "session-101", order_number: "MP-101" },
-        { order_id: "session-102", order_number: "MP-102" }
+        { sender_id: "sender-101", order_id: "session-101", order_number: "MP-101" },
+        { sender_id: "sender-102", order_id: "session-102", order_number: "MP-102" }
       ], error: null },
-      messenger_order_photos: { data: [{ order_id: "session-101" }, { order_id: "session-102" }], error: null }
+      messenger_order_photos: { data: [{ sender_id: "sender-101", order_id: "session-101" }, { sender_id: "sender-102", order_id: "session-102" }], error: null }
     }
   });
   const handler = createGetOrderPhotoStatusesHandler({ createClient: () => client });
