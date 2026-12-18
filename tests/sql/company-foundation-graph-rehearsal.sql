@@ -99,17 +99,17 @@ insert into tenant_foundation_rehearsal.finance_entries values
  ('fa000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','a1000000-0000-4000-8000-000000000001',100),
  ('fb000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','b2000000-0000-4000-8000-000000000002',200);
 insert into tenant_foundation_rehearsal.order_history values
- ('ha000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','a1000000-0000-4000-8000-000000000001','created'),
- ('hb000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','b2000000-0000-4000-8000-000000000002','created');
+ ('4a000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','a1000000-0000-4000-8000-000000000001','created'),
+ ('4b000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','b2000000-0000-4000-8000-000000000002','created');
 insert into tenant_foundation_rehearsal.staff_assignments values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','a1000000-0000-4000-8000-000000000001'),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','b2000000-0000-4000-8000-000000000002');
 insert into tenant_foundation_rehearsal.messenger_sessions values
- ('sa000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ca000000-0000-4000-8000-000000000001','page-a','same-sender'),
- ('sb000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cb000000-0000-4000-8000-000000000002','page-b','same-sender');
+ ('6a000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ca000000-0000-4000-8000-000000000001','page-a','same-sender'),
+ ('6b000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cb000000-0000-4000-8000-000000000002','page-b','same-sender');
 insert into tenant_foundation_rehearsal.messenger_photos values
- ('pa000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','sa000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000001','company-a/orders/a/photo.jpg'),
- ('pb000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','sb000000-0000-4000-8000-000000000002','b2000000-0000-4000-8000-000000000002','company-b/orders/b/photo.jpg');
+ ('7a000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','6a000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000001','company-a/orders/a/photo.jpg'),
+ ('7b000000-0000-4000-8000-000000000002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','6b000000-0000-4000-8000-000000000002','b2000000-0000-4000-8000-000000000002','company-b/orders/b/photo.jpg');
 
 -- Enforce same-company parent graph with composite uniqueness/FKs.
 alter table tenant_foundation_rehearsal.orders add constraint orders_id_company_uk unique(id,company_id);
@@ -250,7 +250,7 @@ begin
   end;
   begin
     insert into tenant_foundation_rehearsal.messenger_sessions(id,company_id,integration_id,page_id,sender_id)
-    values('sc000000-0000-4000-8000-000000000003','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    values('6c000000-0000-4000-8000-000000000003','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       'cb000000-0000-4000-8000-000000000002','page-b','another-sender');
     raise exception 'cross-company session/Page integration accepted';
   exception when foreign_key_violation then null;
