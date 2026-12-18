@@ -90,6 +90,7 @@ GRANT SELECT ON reservation_test.companies, reservation_test.page_connections,
   reservation_test.drafts, reservation_test.reservations TO reservation_test_server;
 GRANT INSERT, UPDATE ON reservation_test.drafts, reservation_test.orders,
   reservation_test.reservations, reservation_test.outbox TO reservation_test_server;
+GRANT SELECT ON reservation_test.orders TO reservation_test_server;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA reservation_test TO reservation_test_server;
 
 CREATE OR REPLACE FUNCTION reservation_test.reserve_order(
