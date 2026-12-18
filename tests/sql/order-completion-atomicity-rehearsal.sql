@@ -46,7 +46,10 @@ values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 101, 'income', 300000.00,
    'Урьдчилгаа орлого', date '2026-12-01', 'Банк'),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 102, 'income', 100000.00,
-   'Урьдчилгаа орлого', date '2026-12-01', 'Банк');
+   'Урьдчилгаа орлого', date '2026-12-01', 'Банк'),
+  -- Synthetic orphan row: order 102 is not completed but already has remaining income.
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 102, 'income', 100000.00,
+   'Үлдэгдэл орлого', date '2026-12-02', 'Банк');
 
 create or replace function pg_temp.complete_order_rehearsal(
   p_order_id bigint,
