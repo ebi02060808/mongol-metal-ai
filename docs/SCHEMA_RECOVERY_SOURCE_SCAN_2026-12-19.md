@@ -45,3 +45,12 @@ Do not infer migration bodies from version/name metadata. Do not connect to prod
 - No Supabase project was connected to or queried.
 - No SQL was executed.
 - No production schema, policy, grant, function, trigger, data, Auth, Storage, Meta, QPay, Vercel or deployment setting was changed.
+
+
+## Additional archive checks
+
+- GitHub Actions artifact listing returned **0 artifacts** for the repository at the time of this check.
+- GitHub Releases listing returned an empty list; no release asset archive was available through that endpoint.
+- Git tag enumeration was not available through the connected GitHub read endpoint, so tags are **not** claimed to have been exhaustively checked.
+
+These results do not rule out workstation backups, external CI systems, deleted artifacts, or archives outside this repository.
