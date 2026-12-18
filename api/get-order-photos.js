@@ -71,7 +71,7 @@ export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabas
     // Захиалга тухайн админд хамаарах эсэхийг шалгах
     const { data: order, error: orderError } = await supabase
       .from("orders")
-      .select("id, messenger_order_number, assigned_to")
+      .select("id, messenger_order_number, messenger_sender_id, assigned_to")
       .eq("id", orderId)
       .eq("user_id", ownerUserId)
       .maybeSingle();
@@ -109,8 +109,9 @@ export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabas
     // Messenger захиалгын session олох
     const { data: sessions, error: sessionError } = await supabase
       .from("messenger_sessions")
-      .select("order_id, order_number")
-      .eq("order_number", order.messenger_order_number);
+      .select("sender_id, order_id, order_number")
+      .eq("order_number", order.messenger_order_number)
+      .eq("sender_id", order.messenger_sender_id);
 
     if (sessionError) throw sessionError;
 
@@ -135,8 +136,9 @@ export function createGetOrderPhotosHandler({ createClient, supabaseUrl, supabas
     // Session-тэй холбоотой зургуудыг авах
     const { data: photoRows, error: photoError } = await supabase
       .from("messenger_order_photos")
-      .select("id, order_id, file_path, created_at")
+      .select("id, order_id, sender_id, file_path, created_at")
       .in("order_id", sessionIds)
+      .eq("sender_id", order.messenger_sender_id)
       .order("created_at", { ascending: false });
 
     if (photoError) throw photoError;
