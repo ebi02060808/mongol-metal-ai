@@ -2,6 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { validateMarkUnpaidBalancePaidRequest, createMarkUnpaidBalancePaidRpcArgs, normalizeMarkUnpaidBalancePaidResult } from "../lib/order-unpaid-balance-contract.js";
 
+export function isValidCalendarDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function money(value) {
   return Number(value || 0).toLocaleString("mn-MN") + " ₮";
 }
@@ -208,7 +214,7 @@ export function createUpdateOrderStatusHandler({ supabaseClient, fetchImpl = fet
       const entryDate = String(confirmationIncome?.entryDate || "").trim();
       const paymentMethod = ["Бэлэн","Банк","Карт","Бусад"].includes(confirmationIncome?.paymentMethod) ? confirmationIncome.paymentMethod : "";
       if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000000 || !paymentType || !paymentMethod ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+          !isValidCalendarDate(entryDate)) {
         return res.status(400).json({ error: "Төлбөрийн төрөл, бодитоор авсан орлогын дүн эсвэл огноо буруу байна." });
       }
       const category = paymentType === "deposit" ? "Урьдчилгаа орлого" : "Бүтэн төлбөрийн орлого";
