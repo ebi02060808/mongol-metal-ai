@@ -139,3 +139,36 @@ The order-status handler tests cover:
 6. For confirmation and completion, test the new single atomic operation contract rather than mocking the existing sequence of independent table writes.
 
 Do not add tests that merely assert the current unsafe behavior as a permanent contract. Implement route tests only alongside an approved API/RPC contract and a disposable integration environment.
+
+
+## 8. RPC and migration source-recovery priorities (repository evidence)
+
+The existing migration ledger identifies the following historical records as especially relevant to the payment audit:
+
+| Migration version | Recorded name | Why it matters |
+|---|---|---|
+| `20261108080340` | `add_order_history_and_finance_entries` | Original finance and order-history objects |
+| `20261108153515` | `allow_multiple_income_categories_per_order` | Income-category and uniqueness behavior |
+| `20261108175253` | `record_paid_order_balance` | Earlier unpaid-balance payment behavior |
+| `20261109121730` | `finance_controls_and_payables` | Finance permissions and payable controls |
+| `20261127193954` | `grant_service_role_update_finance_entries` | Privileged finance update grant |
+| `20261127194401` | `grant_service_role_update_order_history` | Privileged history update grant |
+| `20261127210658` | `secure_assigned_employee_payment_rpc` | Assigned-employee payment RPC security |
+| `20261127210838` | `allow_payment_staff_read_assigned_order_income` | Payment-staff read boundary |
+
+Historical catalog inventory records these RPC signatures:
+- `public.receive_assigned_order_payment(bigint, uuid, numeric, date, text)`
+- `public.mark_order_unpaid_balance_paid(bigint, uuid, uuid, date)`
+
+These signatures and migration names are pointers for recovery, not proof of the current deployed definitions. The function bodies, exact grants, trigger interactions and policy predicates remain required evidence.
+
+### Recovery request checklist (offline source only)
+
+When searching an old developer workstation, backup, previous clone or retained CI artifact, prioritize:
+1. The complete original migration archive in version order, especially the payment-related records above.
+2. Any later manual SQL or dashboard changes affecting the two RPCs, finance_entries, orders, order_history, RLS or grants.
+3. Full function definitions plus owner, SECURITY mode, search_path and EXECUTE ACL.
+4. Trigger definitions and function bodies that may create or modify order-history events.
+5. A checksum or source-control commit identifying the recovered archive.
+
+Do not reconstruct SQL from migration names or the recorded RPC signatures. If the offline archive cannot be found, a sanitized schema-only export would require a separate explicit approval before any production read; that action is outside the current authorization.
