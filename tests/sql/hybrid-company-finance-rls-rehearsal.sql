@@ -41,6 +41,12 @@ create table finance_hybrid_rehearsal.company_members (
   primary key (company_id, user_id)
 );
 
+create table finance_hybrid_rehearsal.orders (
+  id bigint primary key,
+  company_id uuid not null references finance_hybrid_rehearsal.companies(id),
+  unique (id, company_id)
+);
+
 create table finance_hybrid_rehearsal.finance_entries (
   id bigint generated always as identity primary key,
   company_id uuid not null references finance_hybrid_rehearsal.companies(id),
@@ -51,12 +57,19 @@ create table finance_hybrid_rehearsal.finance_entries (
   actor_user_id uuid not null,
   created_by uuid not null,
   updated_by uuid,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint finance_entry_order_same_company_fk
+    foreign key (order_id, company_id)
+    references finance_hybrid_rehearsal.orders(id, company_id)
 );
 
 insert into finance_hybrid_rehearsal.companies (id,status) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','active');
+
+insert into finance_hybrid_rehearsal.orders (id,company_id) values
+  (27,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+  (52,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 insert into finance_hybrid_rehearsal.company_members
   (company_id,user_id,role,status,permissions)
@@ -250,6 +263,18 @@ begin
        (select auth.uid()),(select auth.uid()));
     raise exception 'cross-company INSERT unexpectedly succeeded';
   exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into finance_hybrid_rehearsal.finance_entries
+      (company_id,order_id,entry_type,amount,description,actor_user_id,created_by)
+    values
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',52,'income',1,
+       'Cross-company order association',
+       (select auth.uid()),(select auth.uid()));
+    raise exception 'cross-company order association unexpectedly succeeded';
+  exception when foreign_key_violation then
     null;
   end;
 
