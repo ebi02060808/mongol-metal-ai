@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createUpdateOrderStatusHandler } from "../api/update-order-status.js";
+import { createUpdateOrderStatusHandler, isValidCalendarDate } from "../api/update-order-status.js";
 
 function createResponse() {
   return {
@@ -72,6 +72,16 @@ const request = (body = {}) => ({
 });
 
 const quietLogger = { error() {} };
+
+test("calendar date validator rejects impossible dates and malformed values", () => {
+  assert.equal(isValidCalendarDate("2026-12-23"), true);
+  assert.equal(isValidCalendarDate("2024-02-29"), true);
+  assert.equal(isValidCalendarDate("2026-02-30"), false);
+  assert.equal(isValidCalendarDate("2026-13-01"), false);
+  assert.equal(isValidCalendarDate("2026-2-03"), false);
+  assert.equal(isValidCalendarDate(""), false);
+  assert.equal(isValidCalendarDate(null), false);
+});
 
 test("handler requires an injected Supabase client", () => {
   assert.throws(() => createUpdateOrderStatusHandler(), /supabaseClient is required/);
