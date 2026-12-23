@@ -197,3 +197,21 @@ The RPC body and exact deployed grants are absent from repository evidence. Thes
 Existing `tests/update-order-status-handler.test.js` proves only route-level preconditions and server-side argument derivation using a mock client. It does not prove database-side authorization, direct RPC restrictions, cross-company protection, idempotency, concurrency, transaction rollback or exactly-once history. The 10 `BAL-RPC` cases in `docs/PRIVILEGED_PAYMENT_RPC_AUTHORIZATION_TEST_MATRIX_2026-12-23.md` are the required database integration contract.
 
 No application code, schema, database, production setting or deployment was changed.
+
+
+## 10. CI verification for finance owner-scope audit tripwire (2026-12-23)
+
+The static test added in commit `ab91070dace29eb0425102af49a875fa2c9c32f8` was included in the branch's `tests/*.test.js` Node test command and the `Multi-company contract tests` workflow completed successfully.
+
+Verified GitHub Actions run #346 on branch `company-foundation-isolated-rehearsal`:
+- `node-tests`: success. Steps included locked dependency installation, dependency-tree verification, production dependency audit, API/library syntax checks, and all Node contract/security tests.
+- `postgres-privilege-rehearsal`: success. All configured synthetic PostgreSQL rehearsals completed, including the hybrid company finance RLS rehearsal and payment/order atomicity and idempotency rehearsals.
+- Overall workflow: `success`.
+
+Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/51240958906
+
+Interpretation boundary:
+- This confirms the repository's current Node test suite and synthetic PostgreSQL rehearsal suite passed at commit `ab91070`.
+- The owner-scope test is a static audit tripwire: it confirms the known split between session-user finance filtering and company-owner order filtering remains explicitly detected. It does not fix that split.
+- Synthetic SQL rehearsals run against a disposable PostgreSQL 17 service. They do not execute the recovered production schema or the actual deployed payment RPC definitions.
+- This CI result is not production approval and does not remove the schema-recovery blocker. No production Supabase connection, production write, Meta live call, QPay live call or deployment occurred.
