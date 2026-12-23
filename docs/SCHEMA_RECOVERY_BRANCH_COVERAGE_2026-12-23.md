@@ -14,9 +14,20 @@ No original timestamped migration chain or `supabase/migrations/` directory was 
 | `messenger-webhook-event-contracts` | 250 | 25 | Not found |
 | `meta-webhook-signature-draft` | 74 | 1 | Not found |
 | `multi-company-foundation` | 71 | 1 | Not found |
-| `company-foundation-isolated-rehearsal` | 282 | 27 | Not found |
+| `company-foundation-isolated-rehearsal` | 285 | 27 | Not found |
 
 All five tree responses reported `truncated=false`. The current rehearsal branch's 27 SQL files are design/dry-run SQL and synthetic test/setup SQL. They are not a complete applied migration chain and must not be combined or run as a substitute baseline.
+
+## Additional GitHub archive/ref checks
+
+Read-only GitHub repository endpoint checks on 2026-12-23 returned:
+
+- Git tag refs: 0.
+- Releases: 0.
+- GitHub Actions artifacts: 0.
+- Visible branches: exactly the five branches listed above.
+
+These checks cover the currently visible repository refs and GitHub-hosted release/workflow artifacts available through those endpoints. They do not rule out deleted refs, expired artifacts, external CI storage, workstation backups, cloud backups, or archives held outside GitHub.
 
 ## Cross-check against historical migration ledger
 
