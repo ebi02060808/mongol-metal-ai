@@ -160,3 +160,10 @@ Scope: static source inspection of `dashboard.html`, `api/receive-order-payment.
 | Dashboard mixed owner/user scopes | Previously documented source pattern | Resolve hybrid company scope consistently and validate with actual RLS |
 
 No production fix is authorized or proposed against the unrecovered schema. The next implementation step remains schema recovery followed by disposable-database integration and concurrency tests. No deployment, production Supabase read/write, Meta live call or QPay live flow occurred.
+
+
+6. **Assigned-payment route delegates company/order authorization entirely to the privileged RPC.**
+   - The route loads `admin_users.role`, `owner_user_id` and `can_receive_payments`, but the inspected handler only uses the role and capability. The loaded `owner_user_id` is not passed to the RPC or otherwise used in the route.
+   - The RPC call uses a privileged Supabase client created with `SUPABASE_SECRET_KEY`; therefore ordinary user-scoped RLS must not be assumed to protect this operation.
+   - The RPC must independently verify that the authenticated actor is an active employee, the actor belongs to the resolved company, the order belongs to that company, the actor is assigned to that order (or otherwise explicitly authorized), the payment capability is current, and the amount does not exceed the payable balance. It must also enforce idempotency and atomic writes.
+   - The route's mocked tests verify that the actor ID comes from the authenticated user, but they cannot prove any of these RPC-side checks. Since the function body is not present in the repository, this remains a high-priority verification blocker, not a confirmed vulnerability.
