@@ -67,3 +67,29 @@ Create two isolated tenants:
 Do not mark any RPC-A case as passed until the exact function definition and grants have been recovered and the case has executed against the disposable restored schema. Record test command, schema revision, fixture, result, and database state assertions. A source signature, a mocked route test, or a successful synthetic rehearsal is not sufficient.
 
 No production Supabase connection, production read/write, application code change, deployment, Meta live call or QPay live flow is part of this test plan.
+
+
+## Second privileged RPC path: completed-order unpaid balance
+
+The route `api/update-order-status.js` also constructs a Supabase client with `SUPABASE_SECRET_KEY` and calls `mark_order_unpaid_balance_paid`. Unlike the employee receipt route, its HTTP handler requires an admin for `markUnpaidBalancePaid`, resolves `ownerUserId = admin.owner_user_id || user.id`, fetches the order within that owner scope, and passes both the resolved owner and authenticated actor to the RPC. These route checks are useful but do not prove the privileged function itself is safe when invoked directly.
+
+Add the following independent database/RPC cases:
+
+| ID | Direct RPC / route scenario | Expected result |
+|---|---|---|
+| BAL-RPC-01 | Company A admin marks a completed Company A order's remaining balance paid | Exactly one remaining-income record; order balance becomes zero; actor is the authenticated admin |
+| BAL-RPC-02 | Employee directly invokes the RPC or calls the route | Denied; no data changes |
+| BAL-RPC-03 | Company A admin supplies Company B order ID and Company A owner ID | Denied; no Company B disclosure or mutation |
+| BAL-RPC-04 | Caller supplies a forged actor UUID | Rejected or ignored; actor is verified from trusted server context, not arbitrary caller input |
+| BAL-RPC-05 | Caller supplies forged owner UUID | Denied; RPC verifies canonical order/company ownership rather than trusting the supplied owner |
+| BAL-RPC-06 | Order is not in completed status | Denied; no income or balance mutation |
+| BAL-RPC-07 | Balance is already zero / payment already recorded | Idempotent response; no second income or history event |
+| BAL-RPC-08 | Two sessions invoke the operation concurrently | One logical settlement and one audit event only |
+| BAL-RPC-09 | Failure injected while recording income or clearing balance | Entire operation rolls back |
+| BAL-RPC-10 | Caller role lacks EXECUTE grant | Database denies direct execution |
+
+The route unit tests currently cover admin-only access, completed-order preconditions, and server-derived owner/actor RPC arguments. They mock the RPC result; they do not validate its body, grants, atomicity, duplicate behavior, or direct invocation boundary.
+
+## Shared service-role trust-boundary rule
+
+Both routes instantiate a client with `SUPABASE_SECRET_KEY`. Treat both RPCs as privileged entry points. The database contract must not rely solely on HTTP route guards. Recover and test the actual function definitions, owners, SECURITY mode, search_path, grants, and all data mutations before claiming either RPC enforces the hybrid company-finance model.
