@@ -563,7 +563,6 @@ export function createUpdateOrderStatusHandler({ supabaseClient, fetchImpl = fet
     logger.error("Update order status error:", error);
     return res.status(500).json({ error: "Серверийн алдаа гарлаа." });
   }
-}
   };
 }
 
