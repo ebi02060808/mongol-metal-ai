@@ -2,12 +2,6 @@ import { createClient } from "@supabase/supabase-js";
 import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
 import { validateMarkUnpaidBalancePaidRequest, createMarkUnpaidBalancePaidRpcArgs, normalizeMarkUnpaidBalancePaidResult } from "../lib/order-unpaid-balance-contract.js";
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } }
-);
-
 function money(value) {
   return Number(value || 0).toLocaleString("mn-MN") + " ₮";
 }
@@ -22,7 +16,11 @@ function parseAreaFromSize(size) {
   return width * height;
 }
 
-export default async function handler(req, res) {
+export function createUpdateOrderStatusHandler({ supabaseClient, fetchImpl = fetch, logger = console } = {}) {
+  if (!supabaseClient) throw new Error("supabaseClient is required");
+  const supabase = supabaseClient;
+
+  return async function updateOrderStatusHandler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "POST хүсэлт шаардлагатай." });
   }
@@ -173,7 +171,7 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: "Messenger-ийн Page тохиргоо олдсонгүй." });
       }
 
-      const messengerResponse = await fetch("https://graph.facebook.com/v26.0/me/messages", {
+      const messengerResponse = await fetchImpl("https://graph.facebook.com/v26.0/me/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -191,7 +189,7 @@ export default async function handler(req, res) {
       });
       const messengerResult = await messengerResponse.json();
       if (!messengerResponse.ok || messengerResult.error) {
-        console.error("Messenger quote question send error:", messengerResult);
+        logger.error("Messenger quote question send error:", messengerResult);
         return res.status(502).json({
           error: "Үнийн санал авах эсэх асуулт Messenger-ээр илгээгдсэнгүй. Захиалгын төлөв өөрчлөгдөөгүй."
         });
@@ -441,7 +439,7 @@ export default async function handler(req, res) {
       .limit(1);
 
     if (statusHistoryLookupError) {
-      console.error("Order history actor lookup error:", statusHistoryLookupError);
+      logger.error("Order history actor lookup error:", statusHistoryLookupError);
     } else if (statusHistoryRows?.[0]?.id) {
       const { error: actorUpdateError } = await supabase
         .from("order_history")
@@ -449,7 +447,7 @@ export default async function handler(req, res) {
         .eq("id", statusHistoryRows[0].id)
         .eq("user_id", ownerUserId)
         .is("actor_user_id", null);
-      if (actorUpdateError) console.error("Order history actor update error:", actorUpdateError);
+      if (actorUpdateError) logger.error("Order history actor update error:", actorUpdateError);
     }
 
     // Өмнө бүртгэсэн орлогын дүн/төрөл өөрчлөгдсөн бол төлбөрийн түүхэнд тусад нь тэмдэглэнэ.
@@ -472,7 +470,7 @@ export default async function handler(req, res) {
           payment_method: confirmationIncome?.paymentMethod || ""
         }
       });
-      if (paymentHistoryError) console.error("Payment update history insert error:", paymentHistoryError);
+      if (paymentHistoryError) logger.error("Payment update history insert error:", paymentHistoryError);
     }
 
     // Шинээр хүлээн авсан урьдчилгаа эсвэл бүтэн төлбөрийг захиалгын түүхэнд бүртгэнэ.
@@ -491,7 +489,7 @@ export default async function handler(req, res) {
           description: confirmationIncome?.description || ""
         }
       });
-      if (newPaymentHistoryError) console.error("New confirmation payment history insert error:", newPaymentHistoryError);
+      if (newPaymentHistoryError) logger.error("New confirmation payment history insert error:", newPaymentHistoryError);
     }
 
     // Дуусгах үед авсан үлдэгдэл төлбөрийг мөн тусдаа түүхийн үйл явдал болгоно.
@@ -509,7 +507,7 @@ export default async function handler(req, res) {
           description: remainingIncome?.description || ""
         }
       });
-      if (remainingPaymentHistoryError) console.error("Remaining payment history insert error:", remainingPaymentHistoryError);
+      if (remainingPaymentHistoryError) logger.error("Remaining payment history insert error:", remainingPaymentHistoryError);
     }
 
     if (newStatus !== "Үнийн санал" && updatedOrder.messenger_sender_id && pageToken) {
@@ -519,7 +517,7 @@ export default async function handler(req, res) {
         : "Таны " + orderNumber + " дугаартай захиалгын төлөв шинэчлэгдлээ: " + newStatus + ".";
 
       try {
-        const notifyResponse = await fetch("https://graph.facebook.com/v26.0/me/messages", {
+        const notifyResponse = await fetchImpl("https://graph.facebook.com/v26.0/me/messages", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -530,10 +528,10 @@ export default async function handler(req, res) {
         });
         const notifyResult = await notifyResponse.json();
         if (!notifyResponse.ok || notifyResult.error) {
-          console.error("Messenger status notification error:", notifyResult);
+          logger.error("Messenger status notification error:", notifyResult);
         }
       } catch (notifyError) {
-        console.error("Messenger status notification error:", notifyError);
+        logger.error("Messenger status notification error:", notifyError);
       }
     }
 
@@ -562,7 +560,18 @@ export default async function handler(req, res) {
         : completionMessage
     });
   } catch (error) {
-    console.error("Update order status error:", error);
+    logger.error("Update order status error:", error);
     return res.status(500).json({ error: "Серверийн алдаа гарлаа." });
   }
+}
+  };
+}
+
+export default async function handler(req, res) {
+  const supabaseClient = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SECRET_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
+  return createUpdateOrderStatusHandler({ supabaseClient })(req, res);
 }
