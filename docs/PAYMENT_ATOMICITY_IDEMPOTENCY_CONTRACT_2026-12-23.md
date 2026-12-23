@@ -98,3 +98,44 @@ Do not sign off until:
 ## 6. Explicit safety boundary
 
 This is a contract and test plan, not authorization to alter production. Do not connect to production Supabase, apply migrations, change live RLS/RPCs, deploy, call Meta live APIs or execute QPay flows under the existing approval. Any such activity requires separate explicit approval.
+
+
+## 7. Existing API handler test coverage review (2026-12-23)
+
+Reviewed:
+- `tests/receive-order-payment-handler.test.js`
+- `tests/update-order-status-handler.test.js`
+
+### Coverage already present
+
+The assigned-payment handler tests cover:
+- method and bearer-token validation;
+- invalid authentication and missing payment capability;
+- deriving actor identity from the authenticated user rather than request-body identity;
+- order ID, amount precision and calendar-date validation;
+- generic public error responses when the RPC returns an error;
+- successful argument mapping to the RPC.
+
+The order-status handler tests cover:
+- injected-client requirement, method and authentication validation;
+- denial for an employee who is not assigned to the order;
+- deriving owner and actor IDs from trusted lookup/auth context for the unpaid-balance RPC;
+- generic RPC error responses.
+
+### Important limits
+
+- These are mocked route tests. They do not execute PostgreSQL, the real RPC, RLS, grants, locks or transaction boundaries.
+- The assigned-payment route test confirms the current RPC argument mapping but does not test a request key, replay, payload mismatch or concurrent duplicate requests.
+- The order-status handler test shown for unpaid-balance payment does not exercise the separate confirmation and remaining-income multi-write paths.
+- A mock returning the same static RPC result cannot establish exactly-once behavior or balance correctness.
+
+### Next route-test additions after the API contract is approved
+
+1. Require a valid idempotency key for assigned-payment requests and assert that it is passed unchanged to the approved RPC contract.
+2. Reject missing, malformed and oversized keys before the RPC call.
+3. Assert the authenticated actor and resolved company context are passed; ignore or reject client-supplied actor/company IDs.
+4. Assert the API maps an RPC replay to a stable success response and a same-key/different-payload conflict to HTTP 409.
+5. Add tests for timeout/unknown-outcome retry behavior, ensuring the same key is reused rather than generating a new payment event.
+6. For confirmation and completion, test the new single atomic operation contract rather than mocking the existing sequence of independent table writes.
+
+Do not add tests that merely assert the current unsafe behavior as a permanent contract. Implement route tests only alongside an approved API/RPC contract and a disposable integration environment.
