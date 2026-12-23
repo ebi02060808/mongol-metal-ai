@@ -345,4 +345,126 @@ end
 $$;
 
 reset role;
+
+-- Revoked create capability must block new entries without changing actor identity.
+update finance_hybrid_rehearsal.company_members
+set permissions = permissions || '{"finance.create":false}'::jsonb
+where company_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  and user_id = '22222222-2222-4222-8222-222222222222';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub',
+  '22222222-2222-4222-8222-222222222222', true);
+
+do $
+begin
+  begin
+    insert into finance_hybrid_rehearsal.finance_entries
+      (company_id,order_id,entry_type,amount,description,actor_user_id,created_by)
+    values
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',27,'income',10,
+       'Create permission revoked',
+       (select auth.uid()),(select auth.uid()));
+    raise exception 'INSERT unexpectedly succeeded after finance.create was revoked';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+
+reset role;
+
+-- Disable the employee membership. Existing ledger attribution remains intact,
+-- while the former employee can no longer read or create company finance rows.
+update finance_hybrid_rehearsal.company_members
+set status = 'disabled'
+where company_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  and user_id = '22222222-2222-4222-8222-222222222222';
+
+insert into finance_hybrid_rehearsal.finance_entries
+  (company_id,order_id,entry_type,amount,description,actor_user_id,created_by)
+values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',27,'income',7500,
+   'Historical employee attribution after revocation',
+   '22222222-2222-4222-8222-222222222222',
+   '22222222-2222-4222-8222-222222222222');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub',
+  '22222222-2222-4222-8222-222222222222', true);
+
+do $
+declare
+  n integer;
+begin
+  select count(*) into n
+  from finance_hybrid_rehearsal.finance_entries;
+  if n <> 0 then
+    raise exception 'disabled employee can still read % finance rows', n;
+  end if;
+
+  begin
+    insert into finance_hybrid_rehearsal.finance_entries
+      (company_id,order_id,entry_type,amount,description,actor_user_id,created_by)
+    values
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',27,'income',10,
+       'Disabled employee insert',
+       (select auth.uid()),(select auth.uid()));
+    raise exception 'disabled employee INSERT unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+
+reset role;
+
+do $
+begin
+  if not exists (
+    select 1 from finance_hybrid_rehearsal.finance_entries
+    where description = 'Historical employee attribution after revocation'
+      and actor_user_id = '22222222-2222-4222-8222-222222222222'
+      and created_by = '22222222-2222-4222-8222-222222222222'
+  ) then
+    raise exception 'historical actor attribution changed after membership revocation';
+  end if;
+end
+$;
+
+-- A suspended company has no visible finance ledger and cannot accept new rows.
+update finance_hybrid_rehearsal.companies
+set status = 'suspended'
+where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub',
+  '33333333-3333-4333-8333-333333333333', true);
+
+do $
+declare
+  n integer;
+begin
+  select count(*) into n
+  from finance_hybrid_rehearsal.finance_entries;
+  if n <> 0 then
+    raise exception 'owner of suspended company can still read % finance rows', n;
+  end if;
+
+  begin
+    insert into finance_hybrid_rehearsal.finance_entries
+      (company_id,order_id,entry_type,amount,description,actor_user_id,created_by)
+    values
+      ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',52,'income',10,
+       'Suspended company insert',
+       (select auth.uid()),(select auth.uid()));
+    raise exception 'suspended company INSERT unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+
+reset role;
+
 rollback;
