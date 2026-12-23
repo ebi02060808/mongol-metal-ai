@@ -157,3 +157,32 @@ test("valid payment returns success and passes normalized description", async ()
   const rpc = fixture.calls.find(call => call.type === "rpc");
   assert.equal(rpc.args.p_description, "advance");
 });
+
+test("forged company owner identity in request body is not forwarded to privileged RPC", async () => {
+  const fixture = createFixture({
+    user: { id: "employee-auth-id" },
+    employee: { role: "employee", owner_user_id: "canonical-owner-id", can_receive_payments: true }
+  });
+  const handler = createReceiveOrderPaymentHandler({ supabaseClient: fixture.client, logger: { error() {} } });
+  const req = validRequest();
+  req.body.ownerUserId = "attacker-selected-owner-id";
+  req.body.companyId = "attacker-selected-company-id";
+  const res = createResponse();
+  await handler(req, res);
+
+  assert.equal(res.statusCode, 200);
+  const membershipLookup = fixture.calls.find(call =>
+    call.type === "eq" && call.table === "admin_users" && call.column === "user_id"
+  );
+  assert.equal(membershipLookup.value, "employee-auth-id");
+
+  const rpc = fixture.calls.find(call => call.type === "rpc");
+  assert.deepEqual(rpc.args, {
+    p_order_id: "42",
+    p_actor_user_id: "employee-auth-id",
+    p_amount: 1250.5,
+    p_entry_date: "2026-12-23",
+    p_description: "advance"
+  });
+  assert.equal(Object.hasOwn(rpc.args, "p_owner_user_id"), false);
+});
