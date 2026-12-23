@@ -109,3 +109,54 @@ GitHub Actions run #344 completed successfully on commit `2cad05761e5f600fa5e94d
 Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/51232936393
 
 Scope limitation: this is a newly authored synthetic schema and policy contract, not the recovered live Supabase schema. Its success proves the proposed authorization rules behave as expected in this isolated PostgreSQL rehearsal; it does not prove the deployed `finance_entries` table, current RLS policies, grants, payment RPCs, or production data match this contract. Exact schema recovery and disposable restore remain prerequisites for implementation sign-off.
+
+
+## 8. Repository payment-write-path audit (2026-12-23)
+
+Scope: static source inspection of `dashboard.html`, `api/receive-order-payment.js`, `api/update-order-status.js`, and the two synthetic payment SQL rehearsals. No application code was changed and no production database was accessed.
+
+### Findings
+
+1. **Assigned-employee payment API has no request idempotency input at the route boundary.**
+   - `api/receive-order-payment.js` validates the bearer token, employee role/capability, order ID, amount and date, then calls `receive_assigned_order_payment` with order, actor, amount, date and description.
+   - The route does not read or pass a request/idempotency key.
+   - The RPC body is absent from the repository evidence. It may have internal duplicate protection, but that cannot be established from this route; the route alone does not prove safe retries.
+
+2. **Order confirmation uses a read-then-write sequence for income.**
+   - `api/update-order-status.js` selects prior deposit/full-payment income rows, then updates the one existing row or inserts a new row, and later updates the order status.
+   - For non-admin users, an existing matching confirmation income causes HTTP 409. For admins, one existing row is updated in place; this is not an append-only payment event.
+   - The SELECT and INSERT/UPDATE are separate requests. Two simultaneous requests can both observe no prior row before either inserts. A database uniqueness constraint may reject one request, but the route does not demonstrate a transaction or retry/reconciliation path for that race.
+   - The historical baseline notes a partial unique index for one income row per `(user_id, order_id, category)`; that index is not a substitute for atomicity across finance entry, order status and history, and its current deployed presence has not been re-verified.
+
+3. **Completion-time remaining income also uses read-then-insert.**
+   - The route checks for an existing `Үлдэгдэл орлого` row and then inserts if none was found.
+   - Concurrent completion requests can race between the check and insert. The route does not show an idempotency key or a transaction encompassing this income row, order update and history writes.
+   - On a later order-update failure, the route attempts compensating deletes/restores. Those are separate calls; failures of the compensating calls are not promoted into a durable reconciliation state.
+
+4. **Payment history is written separately from the finance/order mutation.**
+   - The route inserts `payment_received` history rows after the order update. Some history insert errors are only logged; the request can still return HTTP 200.
+   - Therefore the route does not guarantee exactly-once or even successful history persistence for every successful finance mutation.
+   - The trigger-generated status history actor is subsequently located and patched in a separate query/update, which is also best-effort in the inspected code.
+
+5. **Dashboard direct finance writes remain a separate path.**
+   - The dashboard reads finance entries scoped to the signed-in session user while its paired order list uses `currentOwnerUserId`; this mixed scope is already recorded in the owner-scope audit.
+   - Order confirmation/completion UI performs preflight reads of order-linked income before calling the status endpoint. These client-side reads improve the prompt but do not provide concurrency control.
+   - Browser-side checks and preflight reads cannot replace database constraints, authorization and atomic server-side operations.
+
+### What the existing SQL rehearsals do and do not prove
+
+- `payment-request-idempotency-rehearsal.sql` tests a temporary receipt table's unique key and sequential replay/conflict scenarios. It does not call the route or the real RPC and does not run concurrent sessions.
+- `payment-atomicity-rehearsal.sql` tests a synthetic transaction-like workflow with temporary tables and rollback on an injected failure. It does not execute the application's actual RPC or route and does not prove deployed behavior.
+- These tests are useful design contracts, not evidence that current application payment requests are idempotent or that the deployed payment path is atomic.
+
+### Risk classification and next safe work
+
+| Risk | Evidence-based classification | Required proof/fix before sign-off |
+|---|---|---|
+| Retry of employee payment request | Idempotency key absent from route contract; RPC unknown | Recover RPC body; define stable request key and payload conflict semantics; test concurrent same-key retries |
+| Concurrent confirmation income | Separate prior-row SELECT and INSERT/UPDATE | Reproduce with two sessions against recovered disposable schema; move to atomic DB operation or enforce a verified constraint plus safe conflict handling |
+| Concurrent remaining-income insert | Separate existence check and INSERT | Two-session duplicate race test; atomic operation and unique invariant |
+| Finance/order/history partial completion | Separate writes and best-effort compensation/logging | One transaction/RPC for financial row, order balance/status and audit history; failure injection |
+| Dashboard mixed owner/user scopes | Previously documented source pattern | Resolve hybrid company scope consistently and validate with actual RLS |
+
+No production fix is authorized or proposed against the unrecovered schema. The next implementation step remains schema recovery followed by disposable-database integration and concurrency tests. No deployment, production Supabase read/write, Meta live call or QPay live flow occurred.
