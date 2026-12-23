@@ -65,3 +65,22 @@ test("Vercel config applies baseline browser security headers", () => {
   assert.equal(headers["x-frame-options"], "SAMEORIGIN");
   assert.match(headers["permissions-policy"], /camera=\(\)/);
 });
+
+test("hybrid finance owner-scope split is explicitly surfaced as an unresolved contract gap", () => {
+  const loadFinanceStart = html.indexOf("async function loadFinance()");
+  assert.notEqual(loadFinanceStart, -1);
+  const loadFinanceEnd = html.indexOf("\n}", loadFinanceStart);
+  const loadFinanceSource = html.slice(loadFinanceStart, loadFinanceEnd);
+
+  // Current implementation reads company orders by canonical owner, but finance
+  // entries by the signed-in admin. Keep this test as a visible audit tripwire;
+  // do not silently treat this as the desired hybrid-finance contract.
+  assert.match(loadFinanceSource, /from\(["']finance_entries["']\)[\s\S]*?\.eq\(["']user_id["'],\s*session\.user\.id\)/);
+  assert.match(loadFinanceSource, /from\(["']orders["']\)[\s\S]*?\.eq\(["']user_id["'],\s*currentOwnerUserId\)/);
+
+  const manualInsertStart = html.indexOf("window.saveFinanceEntry = async function()");
+  const manualInsertEnd = html.indexOf("\n};", manualInsertStart);
+  const manualInsertSource = html.slice(manualInsertStart, manualInsertEnd);
+  assert.match(manualInsertSource, /user_id:\s*session\.user\.id/);
+  assert.match(manualInsertSource, /created_by:\s*session\.user\.id/);
+});
