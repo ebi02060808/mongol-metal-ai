@@ -356,7 +356,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub',
   '22222222-2222-4222-8222-222222222222', true);
 
-do $
+do $$
 begin
   begin
     insert into finance_hybrid_rehearsal.finance_entries
@@ -370,7 +370,7 @@ begin
     null;
   end;
 end
-$;
+$$;
 
 reset role;
 
@@ -415,11 +415,11 @@ begin
     null;
   end;
 end
-$;
+$$;
 
 reset role;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from finance_hybrid_rehearsal.finance_entries
@@ -430,7 +430,7 @@ begin
     raise exception 'historical actor attribution changed after membership revocation';
   end if;
 end
-$;
+$$;
 
 -- A suspended company has no visible finance ledger and cannot accept new rows.
 update finance_hybrid_rehearsal.companies
@@ -463,7 +463,7 @@ begin
     null;
   end;
 end
-$;
+$$;
 
 reset role;
 
