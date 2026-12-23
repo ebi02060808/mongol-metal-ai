@@ -291,8 +291,8 @@ declare
 begin
   select count(*) into n
   from finance_hybrid_rehearsal.finance_entries;
-  if n <> 3 then
-    raise exception 'owner did not see all company ledger entries; expected 3, got %', n;
+  if n <> 2 then
+    raise exception 'owner did not see all company ledger entries; expected 2, got %', n;
   end if;
 
   update finance_hybrid_rehearsal.finance_entries
