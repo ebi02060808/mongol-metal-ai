@@ -167,3 +167,33 @@ No production fix is authorized or proposed against the unrecovered schema. The 
    - The RPC call uses a privileged Supabase client created with `SUPABASE_SECRET_KEY`; therefore ordinary user-scoped RLS must not be assumed to protect this operation.
    - The RPC must independently verify that the authenticated actor is an active employee, the actor belongs to the resolved company, the order belongs to that company, the actor is assigned to that order (or otherwise explicitly authorized), the payment capability is current, and the amount does not exceed the payable balance. It must also enforce idempotency and atomic writes.
    - The route's mocked tests verify that the actor ID comes from the authenticated user, but they cannot prove any of these RPC-side checks. Since the function body is not present in the repository, this remains a high-priority verification blocker, not a confirmed vulnerability.
+
+
+## 9. Completed-order balance RPC boundary audit (2026-12-23)
+
+Scope: static inspection of `api/update-order-status.js`, `tests/update-order-status-handler.test.js`, and `lib/order-unpaid-balance-contract.js`. No code execution or database access was performed.
+
+### Confirmed route behavior
+
+- The handler authenticates the bearer token and loads the caller's `admin_users` row.
+- It resolves `ownerUserId = admin.owner_user_id || user.id`, loads the target order constrained by both order ID and that owner ID, and rejects a missing order.
+- For `markUnpaidBalancePaid`, the shared validator requires an admin and requires both requested and current order status to be `Дууссан`.
+- The RPC arguments are assembled server-side from the normalized order ID, resolved owner ID, authenticated user ID and validated date. Request-body `actorUserId` / `ownerUserId` are not used.
+- The route's default handler creates the Supabase client with `SUPABASE_SECRET_KEY`; therefore the RPC is a privileged entry point and cannot rely solely on the preceding HTTP route checks.
+- The route maps the RPC result to `amount`, `alreadyPaid` and `incomeRecorded`. A mocked unit test verifies the route argument mapping, but does not execute the database function.
+
+### Important unresolved questions
+
+1. Does the RPC independently verify that the actor is an active admin of the supplied company, and that the supplied owner is the canonical owner of the order?
+2. Does it reject direct employee/service-role invocation that bypasses the HTTP handler's admin-only guard?
+3. Does it lock the order and make the remaining-income insert, balance reset and required history event atomic?
+4. Does the already-paid branch avoid creating a second ledger or audit event under concurrent calls?
+5. Are function ownership, SECURITY mode, fixed search_path and EXECUTE grants sufficiently restrictive?
+
+The RPC body and exact deployed grants are absent from repository evidence. These are unknowns, not confirmed defects.
+
+### Test coverage interpretation
+
+Existing `tests/update-order-status-handler.test.js` proves only route-level preconditions and server-side argument derivation using a mock client. It does not prove database-side authorization, direct RPC restrictions, cross-company protection, idempotency, concurrency, transaction rollback or exactly-once history. The 10 `BAL-RPC` cases in `docs/PRIVILEGED_PAYMENT_RPC_AUTHORIZATION_TEST_MATRIX_2026-12-23.md` are the required database integration contract.
+
+No application code, schema, database, production setting or deployment was changed.
