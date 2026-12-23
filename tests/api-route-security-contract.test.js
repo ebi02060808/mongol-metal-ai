@@ -9,6 +9,7 @@ const adminMonitorRoute = await readFile(new URL("../api/admin-monitor.js", impo
 const staffRoute = await readFile(new URL("../api/manage-staff.js", import.meta.url), "utf8");
 const quotePdfRoute = await readFile(new URL("../api/send-quote-pdf.js", import.meta.url), "utf8");
 const workProgressRoute = await readFile(new URL("../api/update-work-progress.js", import.meta.url), "utf8");
+const unpaidBalanceContract = await readFile(new URL("../lib/order-unpaid-balance-contract.js", import.meta.url), "utf8");
 
 test("payment route authenticates before reading employee permissions", () => {
   const authAt = paymentRoute.indexOf("supabase.auth.getUser(accessToken)");
@@ -41,13 +42,16 @@ test("status route retains work-stage, no-rollback, and admin-only balance guard
   assert.match(statusRoute, /productionStatus, installationStatus/);
   assert.match(statusRoute, /currentStatus === "Баталгаажсан" && newStatus !== "Дууссан"/);
   assert.match(statusRoute, /if \(!isAdmin\) return res\.status\(403\).*Үлдэгдэл засах эрх зөвхөн админд байна/s);
-  assert.match(statusRoute, /if \(!isAdmin\) return res\.status\(403\).*Үлдэгдэл төлөгдсөнөөр тэмдэглэх эрх зөвхөн админд байна/s);
+  assert.match(statusRoute, /validateMarkUnpaidBalancePaidRequest/);
+  assert.match(unpaidBalanceContract, /if \(!isAdmin\).*403/s);
 });
 
 test("status route calls balance RPC with server-authenticated actor and owner IDs", () => {
   assert.match(statusRoute, /mark_order_unpaid_balance_paid/);
-  assert.match(statusRoute, /p_owner_user_id:\s*ownerUserId/);
-  assert.match(statusRoute, /p_actor_user_id:\s*user\.id/);
+  assert.match(statusRoute, /createMarkUnpaidBalancePaidRpcArgs/);
+  assert.match(statusRoute, /actorUserId:\s*user\.id/);
+  assert.match(unpaidBalanceContract, /p_owner_user_id:\s*ownerUserId/);
+  assert.match(unpaidBalanceContract, /p_actor_user_id:\s*actorUserId/);
 });
 
 
