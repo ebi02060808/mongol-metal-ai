@@ -17,6 +17,8 @@ function isValidMoneyAmount(value) {
 export function createReceiveOrderPaymentHandler({ supabaseClient, logger = console } = {}) {
   if (!supabaseClient) throw new Error("supabaseClient is required");
 
+  const supabase = supabaseClient;
+
   return async function receiveOrderPaymentHandler(req, res) {
     if (req.method !== "POST") {
       return res.status(405).json({ success: false, error: "POST хүсэлт шаардлагатай." });
@@ -28,7 +30,7 @@ export function createReceiveOrderPaymentHandler({ supabaseClient, logger = cons
         return res.status(401).json({ success: false, error: "Нэвтрэх эрх олдсонгүй." });
       }
 
-      const { data: { user } = {}, error: authError } = await supabaseClient.auth.getUser(accessToken);
+      const { data: { user } = {}, error: authError } = await supabase.auth.getUser(accessToken);
       if (authError || !user) {
         return res.status(401).json({ success: false, error: "Нэвтрэлт хүчингүй байна." });
       }
@@ -54,7 +56,7 @@ export function createReceiveOrderPaymentHandler({ supabaseClient, logger = cons
         return res.status(400).json({ success: false, error: "Захиалга, төлбөрийн дүн эсвэл огноо буруу байна." });
       }
 
-      const { data: result, error: paymentError } = await supabaseClient.rpc("receive_assigned_order_payment", {
+      const { data: result, error: paymentError } = await supabase.rpc("receive_assigned_order_payment", {
         p_order_id: normalizedOrderId,
         p_actor_user_id: user.id,
         p_amount: amount,
