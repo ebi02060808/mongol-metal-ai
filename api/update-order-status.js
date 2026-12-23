@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { normalizePositiveBigintId } from "../lib/positive-bigint-id.js";
+import { validateMarkUnpaidBalancePaidRequest, createMarkUnpaidBalancePaidRpcArgs, normalizeMarkUnpaidBalancePaidResult } from "../lib/order-unpaid-balance-contract.js";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -123,27 +124,25 @@ export default async function handler(req, res) {
     }
 
     if (req.body?.markUnpaidBalancePaid === true) {
-      if (!isAdmin) return res.status(403).json({ error: "Үлдэгдэл төлөгдсөнөөр тэмдэглэх эрх зөвхөн админд байна." });
-      if (newStatus !== "Дууссан" || currentStatus !== "Дууссан") {
-        return res.status(400).json({ error: "Зөвхөн дууссан захиалгын үлдэгдлийг төлөгдсөнөөр тэмдэглэнэ." });
-      }
-      const entryDate = String(req.body?.entryDate || "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
-        return res.status(400).json({ error: "Төлбөрийн огноо буруу байна." });
-      }
-      const { data: paymentResult, error: paymentError } = await supabase.rpc("mark_order_unpaid_balance_paid", {
-        p_order_id: normalizedOrderId,
-        p_owner_user_id: ownerUserId,
-        p_actor_user_id: user.id,
-        p_entry_date: entryDate
+      const validation = validateMarkUnpaidBalancePaidRequest({
+        isAdmin, newStatus, currentStatus, entryDate: req.body?.entryDate
       });
+      if (!validation.ok) return res.status(validation.status).json({ error: validation.error });
+      const entryDate = validation.entryDate;
+      const { data: paymentResult, error: paymentError } = await supabase.rpc(
+        "mark_order_unpaid_balance_paid",
+        createMarkUnpaidBalancePaidRpcArgs({
+          orderId: normalizedOrderId, ownerUserId, actorUserId: user.id, entryDate
+        })
+      );
       if (paymentError) return res.status(500).json({ error: "Үлдэгдэл төлбөрийг бүртгэхэд серверийн алдаа гарлаа." });
+      const normalizedPaymentResult = normalizeMarkUnpaidBalancePaidResult(paymentResult);
       return res.status(200).json({
         success: true,
-        amount: Number(paymentResult?.amount || 0),
-        alreadyPaid: Boolean(paymentResult?.already_paid),
-        incomeRecorded: Boolean(paymentResult?.income_recorded),
-        message: paymentResult?.already_paid
+        amount: normalizedPaymentResult.amount,
+        alreadyPaid: normalizedPaymentResult.alreadyPaid,
+        incomeRecorded: normalizedPaymentResult.incomeRecorded,
+        message: normalizedPaymentResult.alreadyPaid
           ? "Энэ захиалгын үлдэгдэл өмнө нь төлөгдсөн байна."
           : "Үлдэгдэл төлбөр орлогод бүртгэгдэж, захиалгын үлдэгдэл 0 боллоо."
       });
