@@ -86,3 +86,26 @@ GitHub Actions run #341 completed successfully on commit `d4dcf94f5796ebedce56ce
 Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/51228623964
 
 Important boundary: this CI run validates the synthetic rehearsal scripts at that commit. It does not validate recovered production migrations, live `finance_entries` policies, the actual payment RPC definitions, or production data. The current branch head when this note was updated is a later documentation-only commit; no CI run for that exact head was found. The workflow's path filters do not include this coverage-gap document, so a documentation-only update does not trigger that workflow.
+
+
+## 7. Added synthetic hybrid finance RLS rehearsal (verified 2026-12-23)
+
+Added `tests/sql/hybrid-company-finance-rls-rehearsal.sql` and wired it into `.github/workflows/multi-company-contract-tests.yml`.
+
+The isolated contract rehearsal covers:
+- Company-wide finance SELECT for active members with `finance.read`.
+- Staff INSERT restricted to their active company and self-attributed `actor_user_id` / `created_by`.
+- Rejection of forged actor attribution and cross-company INSERT.
+- Staff UPDATE/DELETE denial when those capabilities are false.
+- Column-level protection against changing actor/creator identity fields.
+- Company owner visibility and update/delete capabilities within their own company.
+- Cross-company ledger isolation.
+
+GitHub Actions run #344 completed successfully on commit `2cad05761e5f600fa5e94d6bbc51e28b644da5eb`:
+- `postgres-privilege-rehearsal`: success, including the new “Run synthetic hybrid company finance RLS rehearsal” step.
+- `node-tests`: success.
+- The complete workflow concluded `success`.
+
+Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/51232936393
+
+Scope limitation: this is a newly authored synthetic schema and policy contract, not the recovered live Supabase schema. Its success proves the proposed authorization rules behave as expected in this isolated PostgreSQL rehearsal; it does not prove the deployed `finance_entries` table, current RLS policies, grants, payment RPCs, or production data match this contract. Exact schema recovery and disposable restore remain prerequisites for implementation sign-off.
