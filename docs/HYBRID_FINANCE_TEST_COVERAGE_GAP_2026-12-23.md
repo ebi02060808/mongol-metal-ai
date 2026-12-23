@@ -69,3 +69,20 @@ Scope: static review of repository SQL rehearsal files and the finance authoriza
 The current synthetic tests are useful contract rehearsals and should be retained. They do not provide sufficient evidence to approve the hybrid finance implementation or production readiness.
 
 No code or database changes are proposed in this document. Do not implement finance RLS or RPC changes against guessed schema. The next prerequisite remains recovery of the exact migration SQL/schema definitions, or separately approved sanitized schema-only evidence.
+
+## 6. CI execution evidence (verified 2026-12-23)
+
+The workflow `.github/workflows/multi-company-contract-tests.yml` explicitly runs the following SQL rehearsals in a disposable GitHub Actions PostgreSQL 17 service:
+- `company-rls-rehearsal.sql`
+- `payment-request-idempotency-rehearsal.sql`
+- `payment-atomicity-rehearsal.sql`
+- `order-completion-atomicity-rehearsal.sql`
+
+GitHub Actions run #341 completed successfully on commit `d4dcf94f5796ebedce56ce263749ad8167b5e532`:
+- Node contract/security tests: success.
+- PostgreSQL privilege/RLS rehearsal job: success.
+- Each of the four listed company/payment/order SQL rehearsal steps: success.
+
+Run: https://github.com/ebi02060808/mongol-metal-ai/actions/runs/51228623964
+
+Important boundary: this CI run validates the synthetic rehearsal scripts at that commit. It does not validate recovered production migrations, live `finance_entries` policies, the actual payment RPC definitions, or production data. The current branch head when this note was updated is a later documentation-only commit; no CI run for that exact head was found. The workflow's path filters do not include this coverage-gap document, so a documentation-only update does not trigger that workflow.
