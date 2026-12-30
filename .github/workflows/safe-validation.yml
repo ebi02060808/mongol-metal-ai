@@ -6,6 +6,7 @@ on:
     paths:
       - "api/**/*.js"
       - "lib/**/*.js"
+      - "tests/**/*.sql"
       - ".github/workflows/safe-validation.yml"
   pull_request:
     branches:
@@ -13,6 +14,7 @@ on:
     paths:
       - "api/**/*.js"
       - "lib/**/*.js"
+      - "tests/**/*.sql"
       - ".github/workflows/safe-validation.yml"
 jobs:
   syntax:
@@ -29,3 +31,24 @@ jobs:
           if [ -d lib ]; then
             find lib -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           fi
+  tenant-isolation-reference:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tenant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenant_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run disposable tenant-isolation reference tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tenant_test -v ON_ERROR_STOP=1 -f tests/tenant-isolation-reference.sql
