@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectTenantScopedPhotoRows } from "../lib/messenger-photo-scope.js";
+import { selectTenantScopedPhotoRows, selectTenantScopedSessions } from "../lib/messenger-photo-scope.js";
 
 const ownerA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ownerB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -36,4 +36,34 @@ test("photo scope fails closed when tenant identity is incomplete", () => {
   assert.throws(() => selectTenantScopedPhotoRows({ ...valid, pageId: "" }), /MISSING_PAGE_ID/);
   assert.throws(() => selectTenantScopedPhotoRows({ ...valid, sessionIds: [] }), /INVALID_SESSION_IDS/);
   assert.throws(() => selectTenantScopedPhotoRows({ ...valid, sessionIds: [""] }), /INVALID_SESSION_IDS/);
+});
+
+test("session resolution uses explicit session id, owner, and Page—not sender or order number", () => {
+  const rows = [
+    { session_id: "S_A", owner_user_id: ownerA, page_id: "PAGE_A", sender_id: "same-sender", order_number: "DUPLICATE" },
+    { session_id: "S_B", owner_user_id: ownerB, page_id: "PAGE_B", sender_id: "same-sender", order_number: "DUPLICATE" },
+    { session_id: "S_C", owner_user_id: ownerA, page_id: "PAGE_B", sender_id: "same-sender", order_number: "DUPLICATE" }
+  ];
+
+  assert.deepEqual(
+    selectTenantScopedSessions({
+      ownerUserId: ownerA,
+      pageId: "PAGE_A",
+      requestedSessionIds: ["S_A", "S_B", "S_C"],
+      sessionRows: rows
+    }),
+    [rows[0]]
+  );
+});
+
+test("session resolution rejects missing tenant or Page identity", () => {
+  const valid = {
+    ownerUserId: ownerA,
+    pageId: "PAGE_A",
+    requestedSessionIds: ["S_A"],
+    sessionRows: []
+  };
+  assert.throws(() => selectTenantScopedSessions({ ...valid, ownerUserId: "" }), /MISSING_OWNER_USER_ID/);
+  assert.throws(() => selectTenantScopedSessions({ ...valid, pageId: "" }), /MISSING_PAGE_ID/);
+  assert.throws(() => selectTenantScopedSessions({ ...valid, requestedSessionIds: [] }), /INVALID_SESSION_IDS/);
 });
