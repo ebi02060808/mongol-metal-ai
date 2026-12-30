@@ -53,4 +53,6 @@ jobs:
       - name: Run disposable tenant-isolation reference tests
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d tenant_test -v ON_ERROR_STOP=1 -f tests/tenant-isolation-reference.sql
+        run: |
+          psql -h localhost -U postgres -d tenant_test -v ON_ERROR_STOP=1 -f tests/tenant-isolation-reference.sql
+          psql -h localhost -U postgres -d tenant_test -v ON_ERROR_STOP=1 -f tests/messenger-page-migration-reference.sql
