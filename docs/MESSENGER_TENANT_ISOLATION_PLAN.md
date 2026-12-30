@@ -86,3 +86,12 @@ These are release blockers. Do not enable multiple companies on the live Messeng
 - CI run `52678237276` completed successfully for the helper commit: JavaScript syntax and PostgreSQL reference tests passed.
 - These helpers are not yet called by `api/webhook.js` or the other Messenger endpoints. They do not establish production protection until the raw-body signature capture, Page registry, session schema, and endpoint integrations are implemented and tested together.
 - Branch comparison at this checkpoint: `safe-validation-2026-12-30` is 10 commits ahead of `main`, 0 behind. It contains only the isolated workflow, documentation, helper, and tests; no production code or schema has been changed.
+
+
+## Migration blueprint added (2026-12-30)
+
+See `docs/MESSENGER_PAGE_MIGRATION_BLUEPRINT.md` for the detailed design-only plan covering the Page integration registry, composite session identity, child-row foreign keys, legacy quarantine, raw-body signature verification, Page-token routing, endpoint cutover, synthetic acceptance matrix, and rollback.
+
+The schema review identified a critical compatibility detail: `messenger_sessions.order_id` is `text`, while `messenger_order_photos.order_id` is `uuid`; `orders.id` is `bigint`. These identifiers are not interchangeable. The blueprint therefore separates the conversation/session identity from the business order ID and requires explicit reconciliation rather than blind casting or backfill.
+
+No production SQL, webhook, credential, storage policy, or live-site changes were made.
