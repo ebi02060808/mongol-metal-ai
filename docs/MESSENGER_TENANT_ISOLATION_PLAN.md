@@ -53,3 +53,25 @@ Status: audit/design only. This document does not change the production database
 - Run CI and inspect all test/job results.
 - Review the exact production diff and rollback plan.
 - Only then prepare a narrow pull request. No production schema changes or deployment are authorized by this design note alone.
+
+## Additional endpoint audit (2026-12-30)
+
+The follow-up source review confirms the release blockers are present in the current application code, not only in the schema:
+
+- `api/webhook.js` reads `req.body` directly, logs the full event body, and processes POST events without validating `X-Hub-Signature-256`.
+- The webhook resolves sessions using `sender_id` alone and inserts new sessions with no Page or company identifier.
+- Webhook text replies and PDF attachment upload/send use the single `PAGE_ACCESS_TOKEN` environment variable.
+- `api/get-order-photos.js` first checks the order owner, but then finds sessions by `order_number` alone and retrieves photos by session `order_id`. This can cross-match if order numbers collide between companies.
+- `api/get-order-photo-statuses.js` also finds sessions by order number alone after owner-scoping the requested orders; it then maps matching photo session IDs back to every visible order sharing that number.
+- `api/send-quote-pdf.js` scopes existing orders by owner, but its fallback lookup of `messenger_sessions` by phone is not owner- or Page-scoped. It can identify a sender from another company's session when phone numbers overlap or only one match exists. It also sends with the global Page token.
+
+These are release blockers. Do not enable multiple companies on the live Messenger integration until the Page registry, session key migration, token routing, signature verification, tenant-scoped photo/PDF joins, and corresponding endpoint tests are implemented together.
+
+## Implementation sequencing
+
+1. Establish a verified disposable schema baseline and add the Page integration registry design/migration only in an isolated branch.
+2. Add pure, unit-tested helpers for Page resolution, active/unique mapping, signature verification, and tenant-scoped lookup contracts.
+3. Integrate the webhook so each event is routed by `entry.id`; do not send any reply until Page mapping and signature verification succeed.
+4. Update photo, photo-status, and quote-PDF endpoints to use explicit tenant and Page/session identity. Remove order-number-only and phone-only cross-tenant joins.
+5. Add endpoint-level synthetic tests for two companies, duplicate order numbers, same phone, same sender across Pages, invalid signatures, and token selection.
+6. Only after all tests pass, prepare a narrow PR and review rollback steps. Production schema changes and deployment remain separately gated.
