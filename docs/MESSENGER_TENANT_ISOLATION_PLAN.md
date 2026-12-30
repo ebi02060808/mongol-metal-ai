@@ -1,0 +1,55 @@
+# Messenger tenant-isolation remediation plan
+
+Status: audit/design only. This document does not change the production database, Meta configuration, Vercel environment, or live Messenger behavior.
+
+## Verified current-state findings
+
+- `public.messenger_sessions` has `sender_id` as its sole primary key. It has no `page_id` or company-owner column.
+- `public.messenger_order_items` stores `order_id` and `sender_id`, but has no `page_id` or company-owner column.
+- `public.messenger_order_photos` stores `order_id`, `sender_id`, and `file_path`, but has no `page_id` or company-owner column.
+- `public.admin_users` uses `owner_user_id` to associate employees with an owner account. This is the current company boundary in the dashboard model.
+- `public.orders` uses `user_id` as its owner boundary.
+- The production webhook reads sessions by `sender_id` alone, and Messenger send/upload requests use one global `PAGE_ACCESS_TOKEN`.
+- The production webhook's POST path, as audited, does not validate `X-Hub-Signature-256`.
+- The production webhook creates orders by selecting the first admin row, rather than resolving the company from the receiving Facebook Page.
+- Photo lookup currently joins sessions by order number only in the photo API, which is unsafe when order numbers collide across companies.
+
+## Required routing model
+
+1. Treat Meta webhook `entry.id` as the receiving Page ID. Do not infer the company from the sender ID.
+2. Resolve the Page ID to exactly one active company integration. Unknown, inactive, or duplicate Page mappings must fail closed; never fall back to a default company or token.
+3. Resolve the company owner from that integration and create all orders with `orders.user_id = owner_user_id`.
+4. Scope every Messenger conversation by the pair `(page_id, sender_id)`. A person messaging two different Pages must have two independent sessions.
+5. Scope every item, photo, order lookup, PDF lookup, and signed-storage path to the same company and Page/session. Do not use order number or sender ID alone as a tenant join.
+6. Select the Page access token by the verified Page ID for every text reply, attachment upload, and PDF send. Never use a single global token for all companies.
+7. Verify the raw request body against `X-Hub-Signature-256` with the Meta App Secret before parsing or processing events. Reject missing or invalid signatures.
+8. Store Page credentials only in a server-side secret facility (for example Supabase Vault or an equivalent managed secret store); never expose tokens to browser clients, logs, or ordinary table reads.
+
+## Suggested schema direction (not executable migration)
+
+- Add a company/Page integration registry with a unique `page_id`, `owner_user_id`, active state, and a reference to a server-side secret for the Page token.
+- Add `page_id` and `owner_user_id` to Messenger sessions, items, and photos.
+- Change session identity from sender-only to a unique composite key on `(page_id, sender_id)`. Preserve existing sessions only after a verified one-company/one-Page backfill; do not guess which Page owns old sessions.
+- Add composite foreign keys or equivalent constraints so items/photos cannot reference a session from another Page/company.
+- Store photo objects under a tenant-scoped path such as `owner_user_id/page_id/session_id/...`; enforce Storage object policies against the same owner boundary.
+- Add tenant predicates to every authenticated RLS policy. Service-role API code must still enforce ownership explicitly because service-role access bypasses RLS.
+
+## Mandatory synthetic tests before production
+
+- Same sender ID messages Page A and Page B: two separate sessions, no shared items/photos.
+- Page A order creation always uses Company A owner; Page B always uses Company B owner.
+- Unknown/inactive Page ID: no session, order, upload, or outbound message.
+- Duplicate Page ID mapping: fail closed.
+- Invalid/missing webhook signature: reject before any database write.
+- Page A reply and PDF upload use only Page A token; Page B uses only Page B token.
+- Same order number in two companies: photo and PDF endpoints return only the correct tenant's objects.
+- Cross-company admin/staff attempts to read another tenant's sessions, photos, orders, or storage objects are denied.
+- Legacy sessions without a known Page mapping remain quarantined until explicitly reconciled; no automatic assignment to the first admin.
+
+## Release gates
+
+- Build and run tests against a disposable database restored from a verified schema baseline and synthetic fixtures only.
+- Verify the full migration chain against the current production schema before writing any migration.
+- Run CI and inspect all test/job results.
+- Review the exact production diff and rollback plan.
+- Only then prepare a narrow pull request. No production schema changes or deployment are authorized by this design note alone.
