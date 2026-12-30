@@ -6,6 +6,7 @@ on:
     paths:
       - "api/**/*.js"
       - "lib/**/*.js"
+      - "tests/**/*.js"
       - "tests/**/*.sql"
       - ".github/workflows/safe-validation.yml"
   pull_request:
@@ -14,6 +15,7 @@ on:
     paths:
       - "api/**/*.js"
       - "lib/**/*.js"
+      - "tests/**/*.js"
       - "tests/**/*.sql"
       - ".github/workflows/safe-validation.yml"
 jobs:
@@ -31,8 +33,8 @@ jobs:
           if [ -d lib ]; then
             find lib -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           fi
-      - name: Run Messenger tenant helper tests
-        run: node --test tests/messenger-tenant.test.js
+      - name: Run Messenger tenant and photo scope contract tests
+        run: node --test tests/messenger-*.test.js
   tenant-isolation-reference:
     runs-on: ubuntu-latest
     services:
