@@ -37,14 +37,14 @@ ALTER TABLE tenant_test.messenger_sessions FORCE ROW LEVEL SECURITY;
 CREATE FUNCTION tenant_test.can_access_page(p_page_id text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, tenant_test
-AS $
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM tenant_test.page_integrations p
     WHERE p.page_id = p_page_id
       AND p.owner_user_id = auth.uid()
       AND p.active = true
   )
-$;
+$func$;
 REVOKE ALL ON FUNCTION tenant_test.can_access_page(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION tenant_test.can_access_page(text) TO authenticated;
 
