@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectTenantScopedPhotoRows, selectTenantScopedSessions } from "../lib/messenger-photo-scope.js";
+import { selectTenantScopedPhotoRows, selectTenantScopedSessions, buildTenantScopedPhotoStatuses } from "../lib/messenger-photo-scope.js";
 
 const ownerA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ownerB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -66,4 +66,40 @@ test("session resolution rejects missing tenant or Page identity", () => {
   assert.throws(() => selectTenantScopedSessions({ ...valid, ownerUserId: "" }), /MISSING_OWNER_USER_ID/);
   assert.throws(() => selectTenantScopedSessions({ ...valid, pageId: "" }), /MISSING_PAGE_ID/);
   assert.throws(() => selectTenantScopedSessions({ ...valid, requestedSessionIds: [] }), /INVALID_SESSION_IDS/);
+});
+
+test("photo statuses join through tenant-scoped session IDs, not duplicate order numbers", () => {
+  const orders = [
+    { id: 101, owner_user_id: ownerA, page_id: "PAGE_A", session_id: "SA", order_number: "DUPLICATE" },
+    { id: 202, owner_user_id: ownerB, page_id: "PAGE_B", session_id: "SB", order_number: "DUPLICATE" },
+    { id: 303, owner_user_id: ownerA, page_id: "PAGE_B", session_id: "SC", order_number: "DUPLICATE" }
+  ];
+  const sessionRows = [
+    { session_id: "SA", owner_user_id: ownerA, page_id: "PAGE_A", sender_id: "same" },
+    { session_id: "SB", owner_user_id: ownerB, page_id: "PAGE_B", sender_id: "same" },
+    { session_id: "SC", owner_user_id: ownerA, page_id: "PAGE_B", sender_id: "same" }
+  ];
+  const photoRows = [
+    { id: "p1", owner_user_id: ownerA, page_id: "PAGE_A", session_id: "SA" },
+    { id: "p2", owner_user_id: ownerB, page_id: "PAGE_B", session_id: "SB" },
+    { id: "p3", owner_user_id: ownerA, page_id: "PAGE_B", session_id: "SC" }
+  ];
+
+  assert.deepEqual(
+    buildTenantScopedPhotoStatuses({
+      ownerUserId: ownerA,
+      pageId: "PAGE_A",
+      orders,
+      sessionRows,
+      photoRows
+    }),
+    [{ order_id: 101, has_photos: true, photo_count: 1 }]
+  );
+});
+
+test("photo status fails closed when tenant or Page identity is absent", () => {
+  const valid = { ownerUserId: ownerA, pageId: "PAGE_A", orders: [], sessionRows: [], photoRows: [] };
+  assert.throws(() => buildTenantScopedPhotoStatuses({ ...valid, ownerUserId: "" }), /MISSING_OWNER_USER_ID/);
+  assert.throws(() => buildTenantScopedPhotoStatuses({ ...valid, pageId: "" }), /MISSING_PAGE_ID/);
+  assert.throws(() => buildTenantScopedPhotoStatuses({ ...valid, orders: null }), /INVALID_ORDERS/);
 });
