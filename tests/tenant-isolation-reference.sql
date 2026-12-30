@@ -34,16 +34,25 @@ INSERT INTO tenant_test.messenger_sessions(page_id, sender_id, owner_user_id, st
 ALTER TABLE tenant_test.messenger_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenant_test.messenger_sessions FORCE ROW LEVEL SECURITY;
 
+CREATE FUNCTION tenant_test.can_access_page(p_page_id text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, tenant_test
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM tenant_test.page_integrations p
+    WHERE p.page_id = p_page_id
+      AND p.owner_user_id = auth.uid()
+      AND p.active = true
+  )
+$;
+REVOKE ALL ON FUNCTION tenant_test.can_access_page(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION tenant_test.can_access_page(text) TO authenticated;
+
 CREATE POLICY sessions_select_own_tenant ON tenant_test.messenger_sessions
   FOR SELECT TO authenticated
   USING (
     owner_user_id = auth.uid()
-    AND EXISTS (
-      SELECT 1 FROM tenant_test.page_integrations p
-      WHERE p.page_id = messenger_sessions.page_id
-        AND p.owner_user_id = auth.uid()
-        AND p.active = true
-    )
+    AND tenant_test.can_access_page(page_id)
   );
 
 CREATE POLICY sessions_insert_own_tenant ON tenant_test.messenger_sessions
