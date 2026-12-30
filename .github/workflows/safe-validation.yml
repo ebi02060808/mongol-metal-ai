@@ -31,6 +31,8 @@ jobs:
           if [ -d lib ]; then
             find lib -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           fi
+      - name: Run Messenger tenant helper tests
+        run: node --test tests/messenger-tenant.test.js
   tenant-isolation-reference:
     runs-on: ubuntu-latest
     services:
