@@ -103,3 +103,20 @@ test("events without a provider message ID have no fabricated key", () => {
   assert.equal(getMessengerEventIdempotencyKey({ pageId: "page-100", event: { timestamp: 123 } }), null);
   assert.equal(getMessengerEventIdempotencyKey({ pageId: "page-100", event: null }), null);
 });
+
+test("shared Messenger sender IDs never substitute for Page-scoped company routing", () => {
+  const senderId = "psid-shared-across-pages";
+  const event = { sender: { id: senderId }, message: { mid: "mid.shared" } };
+
+  const companyA = resolveActivePageConnection({ pageId: "page-100", pageConnections, companies });
+  const companyB = resolveActivePageConnection({ pageId: "page-200", pageConnections, companies });
+  const unknownPage = resolveActivePageConnection({ pageId: "page-404", pageConnections, companies });
+
+  assert.equal(event.sender.id, senderId);
+  assert.equal(companyA.companyId, "company-a");
+  assert.equal(companyB.companyId, "company-b");
+  assert.notEqual(companyA.companyId, companyB.companyId);
+  assert.equal(unknownPage.ok, false);
+  assert.equal(unknownPage.reason, "page_not_connected");
+});
+
