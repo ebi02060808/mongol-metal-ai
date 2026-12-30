@@ -75,3 +75,14 @@ These are release blockers. Do not enable multiple companies on the live Messeng
 4. Update photo, photo-status, and quote-PDF endpoints to use explicit tenant and Page/session identity. Remove order-number-only and phone-only cross-tenant joins.
 5. Add endpoint-level synthetic tests for two companies, duplicate order numbers, same phone, same sender across Pages, invalid signatures, and token selection.
 6. Only after all tests pass, prepare a narrow PR and review rollback steps. Production schema changes and deployment remain separately gated.
+
+
+## Validation progress (2026-12-30)
+
+- Added isolated helper module `lib/messenger-tenant.js` for exact-one active Page integration resolution and constant-time Meta HMAC signature comparison.
+- Added `tests/messenger-tenant.test.js` covering Page A/B owner+token separation, unknown/inactive/duplicate/incomplete mappings, valid signatures, modified payloads, malformed signatures, and missing secrets.
+- Added the helper test command to the isolated safe-validation workflow.
+- CI run `52678256376` completed successfully: JavaScript syntax, Messenger helper unit tests, and disposable PostgreSQL tenant-isolation reference tests all passed.
+- CI run `52678237276` completed successfully for the helper commit: JavaScript syntax and PostgreSQL reference tests passed.
+- These helpers are not yet called by `api/webhook.js` or the other Messenger endpoints. They do not establish production protection until the raw-body signature capture, Page registry, session schema, and endpoint integrations are implemented and tested together.
+- Branch comparison at this checkpoint: `safe-validation-2026-12-30` is 10 commits ahead of `main`, 0 behind. It contains only the isolated workflow, documentation, helper, and tests; no production code or schema has been changed.
