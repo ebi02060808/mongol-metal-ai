@@ -32,7 +32,8 @@ CREATE TABLE messenger_v2.page_integrations (
   owner_user_id uuid NOT NULL,
   active boolean NOT NULL DEFAULT true,
   page_token_secret_id uuid NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT page_owner_pair_unique UNIQUE (page_id, owner_user_id)
 );
 
 CREATE TABLE messenger_v2.sessions (
