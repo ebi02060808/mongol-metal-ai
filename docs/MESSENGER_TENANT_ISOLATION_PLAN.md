@@ -76,17 +76,15 @@ These are release blockers. Do not enable multiple companies on the live Messeng
 5. Add endpoint-level synthetic tests for two companies, duplicate order numbers, same phone, same sender across Pages, invalid signatures, and token selection.
 6. Only after all tests pass, prepare a narrow PR and review rollback steps. Production schema changes and deployment remain separately gated.
 
-
 ## Validation progress (2026-12-30)
 
 - Added isolated helper module `lib/messenger-tenant.js` for exact-one active Page integration resolution and constant-time Meta HMAC signature comparison.
 - Added `tests/messenger-tenant.test.js` covering Page A/B owner+token separation, unknown/inactive/duplicate/incomplete mappings, valid signatures, modified payloads, malformed signatures, and missing secrets.
-- Added the helper test command to the isolated safe-validation workflow.
-- CI run `52678256376` completed successfully: JavaScript syntax, Messenger helper unit tests, and disposable PostgreSQL tenant-isolation reference tests all passed.
-- CI run `52678237276` completed successfully for the helper commit: JavaScript syntax and PostgreSQL reference tests passed.
-- These helpers are not yet called by `api/webhook.js` or the other Messenger endpoints. They do not establish production protection until the raw-body signature capture, Page registry, session schema, and endpoint integrations are implemented and tested together.
-- Branch comparison at this checkpoint: `safe-validation-2026-12-30` is 10 commits ahead of `main`, 0 behind. It contains only the isolated workflow, documentation, helper, and tests; no production code or schema has been changed.
-
+- Added `tests/tenant-isolation-reference.sql` to exercise the reference RLS boundary with two synthetic owners.
+- Added `tests/messenger-page-migration-reference.sql` to model the observed legacy identifier differences, the target Page/session composite identity, child-row foreign keys, tenant-scoped photo paths, and legacy quarantine. This is a disposable reference fixture, not a production migration.
+- The latest CI run `52679965929` completed successfully. Both jobs passed: JavaScript syntax and Messenger helper tests; PostgreSQL 17 tenant-isolation and Page migration reference tests.
+- These helpers and schema fixtures are not yet integrated into `api/webhook.js` or the other Messenger endpoints. They do not establish production protection until raw-body signature capture, Page registry, session migration, and endpoint integrations are implemented and tested together.
+- Current branch comparison: `safe-validation-2026-12-30` is 16 commits ahead of `main`, 0 behind. The branch contains only the isolated workflow, documentation, helper, and tests; no production application code or schema has been changed.
 
 ## Migration blueprint added (2026-12-30)
 
